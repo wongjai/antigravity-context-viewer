@@ -7259,19 +7259,24 @@
     if (info.calculable && info.speed != null && Number.isFinite(info.speed) && info.speed > 0) {
       const displayVal = Number(info.speed.toFixed(1));
       let tooltip = '';
-      if (info.isShortStream && info.streamingSec != null) {
+      if (info.isBurstFallback) {
+        const secVal = info.streamingSec != null ? Number(Number(info.streamingSec).toFixed(4)) : 0;
+        const durVal = info.durationSec != null ? Number(Number(info.durationSec).toFixed(2)) : 0;
+        tooltip = t('reqLog.speedBurstFallbackNote', { sec: secVal, dur: durVal });
+      } else if (info.isShortStream && info.streamingSec != null) {
         tooltip = t('reqLog.speedShortNote', { sec: Number(Number(info.streamingSec).toFixed(4)) });
       } else if (info.source === 'overall') {
         tooltip = t('reqLog.speedOverallNote');
       }
       return {
-        text: t('reqLog.unit.tps', { val: displayVal }),
+        text: t(info.isBurstFallback ? 'reqLog.unit.tpsApprox' : 'reqLog.unit.tps', { val: displayVal }),
         tooltip,
         calculable: true,
         rawSpeed: info.rawSpeed ?? info.speed,
         source: info.source,
         reasonCode: null,
-        isShortStream: Boolean(info.isShortStream)
+        isShortStream: Boolean(info.isShortStream),
+        isBurstFallback: Boolean(info.isBurstFallback)
       };
     }
     const reasonKey = info.reasonCode ? `reqLog.speedReason.${info.reasonCode}` : 'reqLog.speedReason.missing_duration';

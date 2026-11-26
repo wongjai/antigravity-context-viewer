@@ -735,6 +735,20 @@ test('Phase 3 (图 5): 移除拆解冗余按钮、保留诊断评分、requested
   assert.equal(shortRow.calculable, true);
   assert.equal(shortRow.speed, 126.7);
   assert.equal(shortRow.isShortStream, true);
+  assert.equal(shortRow.isBurstFallback, false);
+
+  // 单包/极短突发流式（如 0.0011s 吐出 146 tok 或 0.155s 吐出 184 tok）应自动回退端到端总耗时均速
+  const tinyBurstRow = core.resolveRequestRowSpeed({ outputTokens: 146, ttftSec: 7.8, streamingSec: 0.0011, durationSec: 7.8011, streamingTps: 132727.3, status: 'final' });
+  assert.equal(tinyBurstRow.calculable, true);
+  assert.equal(tinyBurstRow.source, 'overall');
+  assert.equal(tinyBurstRow.isBurstFallback, true);
+  assert.equal(tinyBurstRow.speed, 18.7);
+
+  const thinkBurstRow = core.resolveRequestRowSpeed({ outputTokens: 184, ttftSec: 10.0, streamingSec: 0.155, durationSec: 11.0, status: 'final' });
+  assert.equal(thinkBurstRow.calculable, true);
+  assert.equal(thinkBurstRow.source, 'overall');
+  assert.equal(thinkBurstRow.isBurstFallback, true);
+  assert.equal(thinkBurstRow.speed, 16.7);
 
   const nonStreamRow = core.resolveRequestRowSpeed({ outputTokens: 120, ttftSec: 2.5, streamingSec: 0, durationSec: 2.5, status: 'final' });
   assert.equal(nonStreamRow.calculable, false);
@@ -771,10 +785,13 @@ test('Phase 3 (图 5): 移除拆解冗余按钮、保留诊断评分、requested
     assert.equal(dispState.dispatchedAtMs, 205000);
     assert.equal(h.api.getSpeedPanelStateForTest().lastEval.phase, 'waiting');
 
-    // 短耗时高精度单行渲染 + 非可计算原因提示
+    // 短耗时高精度单行渲染 + 单包突发回退端到端均速 + 非可计算原因提示
     const shortSpdUi = h.api.resolveReqSpeedDisplayForTest({ outputTokens: 19, streamingSec: 0.15, durationSec: 1.3845, status: 'final' });
-    assert.equal(shortSpdUi.text, '126.7 token/秒');
+    assert.equal(shortSpdUi.text, '126.7 tok/s');
     assert.match(shortSpdUi.tooltip, /短流式窗口 0\.15 秒/);
+    const burstSpdUi = h.api.resolveReqSpeedDisplayForTest({ outputTokens: 146, ttftSec: 7.8, streamingSec: 0.0011, durationSec: 7.8011, streamingTps: 132727.3, status: 'final' });
+    assert.equal(burstSpdUi.text, '≈18.7 tok/s');
+    assert.match(burstSpdUi.tooltip, /总耗时均速/);
     const noOutUi = h.api.resolveReqSpeedDisplayForTest({ outputTokens: 0, durationSec: 1.2, status: 'final' });
     assert.equal(noOutUi.text, '—');
     assert.match(noOutUi.tooltip, /无有效输出/);

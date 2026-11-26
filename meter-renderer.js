@@ -21944,7 +21944,8 @@ const PANEL_I18N = {
   'reqLog.provider.localSession': { 'zh-CN': '本地会话', 'zh-TW': '本機工作階段', en: 'Local Session' },
   'reqLog.unit.sec': { 'zh-CN': '≈{val} 秒', 'zh-TW': '≈{val} 秒', en: '≈{val}s' },
   'reqLog.unit.minSec': { 'zh-CN': '≈{m}分{s}秒', 'zh-TW': '≈{m}分{s}秒', en: '≈{m}m {s}s' },
-  'reqLog.unit.tps': { 'zh-CN': '{val} token/秒', 'zh-TW': '{val} token/秒', en: '{val} tok/s' },
+  'reqLog.unit.tps': { 'zh-CN': '{val} tok/s', 'zh-TW': '{val} tok/s', en: '{val} tok/s' },
+  'reqLog.unit.tpsApprox': { 'zh-CN': '≈{val} tok/s', 'zh-TW': '≈{val} tok/s', en: '≈{val} tok/s' },
   'reqLog.status.success': { 'zh-CN': '成功', 'zh-TW': '成功', en: 'Success' },
   'reqLog.status.streaming': { 'zh-CN': '生成中', 'zh-TW': '生成中', en: 'Streaming' },
   'reqLog.status.failed': { 'zh-CN': '失败', 'zh-TW': '失敗', en: 'Failed' },
@@ -21969,6 +21970,7 @@ const PANEL_I18N = {
   'reqLog.requestedDiffTip': { 'zh-CN': '请求模型 {req} 与实际路由 {act} 不同，可能已触发后台自动回退或路由切换', 'zh-TW': '請求模型 {req} 與實際路由 {act} 不同，可能已觸發後台自動回退或路由切換', en: 'Requested {req} differs from routed {act}; backend fallback or routing switch may have occurred' },
   'reqLog.requestedRawTip': { 'zh-CN': '原始模型标识 {raw}', 'zh-TW': '原始模型識別 {raw}', en: 'Raw model id {raw}' },
   'reqLog.speedShortNote': { 'zh-CN': '短流式窗口 {sec} 秒，按实测流式输出计算', 'zh-TW': '短串流視窗 {sec} 秒，依實測串流輸出計算', en: 'Short streaming window {sec}s, computed from measured stream output' },
+  'reqLog.speedBurstFallbackNote': { 'zh-CN': '单包或极短突发流式（{sec} 秒），已自动改用总耗时均速（{dur} 秒）', 'zh-TW': '單包或極短突發串流（{sec} 秒），已自動改用總耗時均速（{dur} 秒）', en: 'Single-chunk or burst stream ({sec}s); showing end-to-end average speed ({dur}s)' },
   'reqLog.speedOverallNote': { 'zh-CN': '缺少纯流式耗时字段，按总耗时估算参考速率', 'zh-TW': '缺少純串流耗時欄位，依總耗時估算參考速率', en: 'Streaming duration missing; reference rate estimated from total duration' },
   'reqLog.speedReason.awaiting_first_token': { 'zh-CN': '等待首字响应中，暂未开始计算速率', 'zh-TW': '等待首字回應中，暫未開始計算速率', en: 'Awaiting first token; speed not yet available' },
   'reqLog.speedReason.no_output_tokens': { 'zh-CN': '无有效输出 Token，无法计算生成速率', 'zh-TW': '無有效輸出 Token，無法計算生成速率', en: 'No output tokens; unable to calculate speed' },
@@ -36509,19 +36511,24 @@ let activeCnyTimerId = null;
     if (info.calculable && info.speed != null && Number.isFinite(info.speed) && info.speed > 0) {
       const displayVal = Number(info.speed.toFixed(1));
       let tooltip = '';
-      if (info.isShortStream && info.streamingSec != null) {
+      if (info.isBurstFallback) {
+        const secVal = info.streamingSec != null ? Number(Number(info.streamingSec).toFixed(4)) : 0;
+        const durVal = info.durationSec != null ? Number(Number(info.durationSec).toFixed(2)) : 0;
+        tooltip = t('reqLog.speedBurstFallbackNote', { sec: secVal, dur: durVal });
+      } else if (info.isShortStream && info.streamingSec != null) {
         tooltip = t('reqLog.speedShortNote', { sec: Number(Number(info.streamingSec).toFixed(4)) });
       } else if (info.source === 'overall') {
         tooltip = t('reqLog.speedOverallNote');
       }
       return {
-        text: t('reqLog.unit.tps', { val: displayVal }),
+        text: t(info.isBurstFallback ? 'reqLog.unit.tpsApprox' : 'reqLog.unit.tps', { val: displayVal }),
         tooltip,
         calculable: true,
         rawSpeed: info.rawSpeed ?? info.speed,
         source: info.source,
         reasonCode: null,
-        isShortStream: Boolean(info.isShortStream)
+        isShortStream: Boolean(info.isShortStream),
+        isBurstFallback: Boolean(info.isBurstFallback)
       };
     }
     const reasonKey = info.reasonCode ? `reqLog.speedReason.${info.reasonCode}` : 'reqLog.speedReason.missing_duration';
@@ -71389,7 +71396,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
   }
 
   globalThis.__AGContextMeter = {
-    buildId: 'a513f3f3d5bb81fe',
+    buildId: '1f899f1d487696b4',
     version: METER_RENDERER_VERSION,
     ensureAlive: () => {
       if (state.disposed) return false;

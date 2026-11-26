@@ -725,9 +725,12 @@
     }
     let streamingTps = null;
     if (output && streamingSec && streamingSec > 0) {
-      streamingTps = Number((output / streamingSec).toFixed(1));
+      const rawStreamTps = output / streamingSec;
+      if (!isBurstStreamArtifact(output, streamingSec, rawStreamTps)) {
+        streamingTps = Number(rawStreamTps.toFixed(1));
+      }
     }
-    const isSettledStream = Boolean(output && streamingSec !== null && (
+    const isSettledStream = Boolean(output && streamingSec !== null && streamingTps !== null && (
       streamingSec >= MIN_SETTLED_STREAM_SEC || (streamingSec > 0.05 && output >= MIN_SETTLED_STREAM_TOKENS)
     ));
     const isWarming = Boolean(output && output > 0 && !isSettledStream && (
@@ -3627,11 +3630,32 @@
   }
 
   /**
-   * 逐条请求速率统一口径：保留原始小数耗时精度，解除 < 0.2s 有效流式样本限制，并标明不可计算原因
+   * 判定流式窗口是否属于单包突发/思考后一次性吐出伪影（避免 0.001s 除零爆炸产生数万 tok/s）
+   */
+  function isBurstStreamArtifact(outputTokens, streamingSec, candidateTps = null) {
+    const MIN_VALID_STREAM_SEC = 0.05;
+    const SHORT_STREAM_GUARD_SEC = 0.2;
+    const MAX_SHORT_STREAM_TPS = 600;
+    const MAX_SUBSEC_STREAM_TPS = 1000;
+    const out = Number(outputTokens);
+    const sSec = streamingSec != null && Number.isFinite(Number(streamingSec)) ? Number(streamingSec) : null;
+    if (sSec !== null && sSec > 0 && sSec < MIN_VALID_STREAM_SEC) return true;
+    const tps = (sSec !== null && sSec > 0 && Number.isFinite(out) && out > 0)
+      ? (out / sSec)
+      : (candidateTps != null && Number.isFinite(Number(candidateTps)) ? Number(candidateTps) : null);
+    if (tps === null || !Number.isFinite(tps) || tps <= 0) return false;
+    if (sSec !== null && sSec < SHORT_STREAM_GUARD_SEC && tps > MAX_SHORT_STREAM_TPS) return true;
+    if (sSec !== null && sSec < 1.0 && tps > MAX_SUBSEC_STREAM_TPS) return true;
+    if (sSec === null && tps > MAX_SUBSEC_STREAM_TPS) return true;
+    return false;
+  }
+
+  /**
+   * 逐条请求速率统一口径：保留有效短流式样本精度，对单包/极短突发流式自动回退端到端总耗时均速，并标明不可计算原因
    */
   function resolveRequestRowSpeed(rec) {
     if (!rec || typeof rec !== 'object') {
-      return { calculable: false, speed: null, rawSpeed: null, source: 'unavailable', reasonCode: 'missing_record', isShortStream: false };
+      return { calculable: false, speed: null, rawSpeed: null, source: 'unavailable', reasonCode: 'missing_record', isShortStream: false, isBurstFallback: false };
     }
     const outp = Math.max(0, Number(rec.outputTokens ?? 0) || 0);
     const isStreaming = rec.status === 'streaming' || String(rec.outcomeStatus || '').toLowerCase() === 'streaming';
@@ -3649,21 +3673,53 @@
         source: isStreaming ? 'waiting' : 'unavailable',
         reasonCode: isStreaming ? 'awaiting_first_token' : 'no_output_tokens',
         isShortStream: false,
+        isBurstFallback: false,
         streamingSec: sSecRaw,
         durationSec: durRaw
       };
     }
 
+    const buildBurstFallback = () => {
+      if (durRaw !== null && durRaw > 0) {
+        const calcOverall = outp / durRaw;
+        return {
+          calculable: true,
+          speed: Number(calcOverall.toFixed(1)),
+          rawSpeed: calcOverall,
+          source: 'overall',
+          reasonCode: null,
+          isShortStream: true,
+          isBurstFallback: true,
+          streamingSec: sSecRaw,
+          durationSec: durRaw
+        };
+      }
+      return {
+        calculable: false,
+        speed: null,
+        rawSpeed: null,
+        source: 'unavailable',
+        reasonCode: 'non_streaming_final',
+        isShortStream: false,
+        isBurstFallback: false,
+        streamingSec: sSecRaw,
+        durationSec: durRaw
+      };
+    };
+
     if (sTpsRaw !== null && !(sSecRaw !== null && sSecRaw <= 0)) {
       const exactRaw = (sSecRaw !== null && sSecRaw > 0) ? (outp / sSecRaw) : sTpsRaw;
-      const calcVal = (sSecRaw !== null && sSecRaw > 0) ? exactRaw : sTpsRaw;
+      if (isBurstStreamArtifact(outp, sSecRaw, exactRaw)) {
+        return buildBurstFallback();
+      }
       return {
         calculable: true,
-        speed: Number(calcVal.toFixed(1)),
-        rawSpeed: calcVal,
+        speed: Number(exactRaw.toFixed(1)),
+        rawSpeed: exactRaw,
         source: 'streaming',
         reasonCode: null,
         isShortStream: sSecRaw !== null && sSecRaw < 0.2,
+        isBurstFallback: false,
         streamingSec: sSecRaw,
         durationSec: durRaw
       };
@@ -3671,6 +3727,9 @@
 
     if (sSecRaw !== null && sSecRaw > 0) {
       const calcRaw = outp / sSecRaw;
+      if (isBurstStreamArtifact(outp, sSecRaw, calcRaw)) {
+        return buildBurstFallback();
+      }
       return {
         calculable: true,
         speed: Number(calcRaw.toFixed(1)),
@@ -3678,6 +3737,7 @@
         source: 'streaming',
         reasonCode: null,
         isShortStream: sSecRaw < 0.2,
+        isBurstFallback: false,
         streamingSec: sSecRaw,
         durationSec: durRaw
       };
@@ -3762,10 +3822,10 @@
 
       let sSec = Number(c.streamingSec);
       const sTps = Number(c.streamingTps ?? c.streamSpeed);
-      if ((!Number.isFinite(sSec) || sSec < 0.05) && Number.isFinite(sTps) && sTps > 0) {
+      if ((!Number.isFinite(sSec) || sSec < 0.05) && Number.isFinite(sTps) && sTps > 0 && !isBurstStreamArtifact(out, null, sTps)) {
         sSec = out / sTps;
       }
-      if (Number.isFinite(sSec) && sSec >= 0.05) {
+      if (Number.isFinite(sSec) && sSec >= 0.05 && !isBurstStreamArtifact(out, sSec, sTps)) {
         streamCount += 1;
         totalStreamTokens += out;
         totalStreamingSec += sSec;
