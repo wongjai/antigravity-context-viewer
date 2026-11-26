@@ -23,14 +23,19 @@
 
 目前主要在 Windows 桌面客户端实机验证. macOS 兼容与完整性校验边界如下:
 
-- **2.34.0 窗口加载锚点 (`loadHubWindowUrl`)**: 已同步适配并通过跨平台安装/升级/还原自动化测试验证.
-- **macOS `ElectronAsarIntegrity` 与应用包签名**: `node cli.js check` 会预检签名和 ASAR 完整性. 对启用 `ElectronAsarIntegrity` 或带发行方签名的 `.app`，`install` 和 `recover` 默认拦截改盘并推荐免改盘 **`node cli.js watch`**. 改写 `app.asar` 会影响签名验证，可能导致客户端或定时任务的 `language_server` 无法启动.
-- **实机未覆盖说明**: 本版构建期无 macOS 物理实机, macOS 上真实冷启动、Keychain/TCC 系统签名表现与真机 `watch` 交互仍待社区实际反馈核实. IDE 专属支持正在规划开发.
+- **2.34.0 / 2.35.2 窗口加载锚点 (`loadHubWindowUrl`)**: 已同步适配并通过跨平台安装/升级/还原自动化测试及 macOS 实机验证.
+- **macOS `ElectronAsarIntegrity` 与应用包签名**: `node cli.js check` 会预检签名和 ASAR 完整性. 对启用 `ElectronAsarIntegrity` 或带发行方签名的 `.app`，`install` 和 `recover` 默认拦截改盘并推荐免改盘 **`node cli.js watch`**（保留 Google 原厂签名与自动更新）.
+- **macOS 一键 ASAR 持久化安装（本 Fork 增强）**: 若希望直接从 Dock / Spotlight 启动且不依赖 CDP 端口，可运行 `node scripts/install-macos-asar.js`。该脚本会自动：
+  1. 强制注入 `app.asar` 并预载免 TUN 代理门禁代码（默认由 `modules.json` 控制开关，未开启时不干扰网络）；
+  2. 重新计算并更新 `Info.plist` 中的 `ElectronAsarIntegrity` SHA-256（原版自动备份）；
+  3. 仅重签外层 `.app` 并保留原有 entitlements + `com.apple.security.cs.disable-library-validation`（不触碰内层 Helpers 与 `language_server` 签名，确保正常加载 `Electron Framework`）；
+  4. 自动校验 `codesign --verify --deep --strict` 与 Electron 运行时载入。
+  > 注意：Ad-hoc 重签会移除官方 `TeamIdentifier`，系统权限（Keychain / TCC）可能需要重新授权，且每次 Antigravity 官方更新后需重新执行一次 `node scripts/install-macos-asar.js`。
 
 ## 界面语言
 
-- **插件面板三语言**：面板内置 **简体中文**、**繁體中文**、**English** 即时切换与持久保存，覆盖全部页签、图表、价格账单与系统增强页（`src/renderer/i18n.js`）。
-- **客户端语言与授权说明**：桌面端界面语言支持切换 **简体中文** 或 **英文原版**. Antigravity 界面汉化基于 [Antigravity-Chinese-Localization](https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization)（采用本地工具包 Release `v2.34.0`）, 感谢 aabbWei 与 antigravity-cn-community 贡献者. 完整 MIT 许可证与版权声明见随包附带的 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). 因外部繁体词典仓库 `qqxpee/antigravity2-cn` 未声明开源许可证, 本版本未内置客户端繁體词典, 繁體中文选项仅作用于插件自身面板.
+- **插件面板三语言**：面板内置 **简体中文**、**繁體中文**、**English** 即时切换与持久保存，覆盖全部页签、图表、价格账单、顶栏快捷菜单与宿主原生设置页（`src/renderer/i18n.js`）。
+- **客户端语言与授权说明**：桌面端界面语言支持切换 **简体中文 (`zh-CN`)**、**繁體中文（香港，`zh-HK`）** 或 **英文原版 (`en`)**。简体词典基于 [Antigravity-Chinese-Localization](https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization)（采用本地工具包 Release `v2.34.0`，感谢 aabbWei 与 antigravity-cn-community 贡献者，完整 MIT 许可证与版权声明见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)）；本 Fork 通过 [`scripts/generate-zh-hk.js`](scripts/generate-zh-hk.js) 由 MIT 授权的 `zh-CN.json` 转换生成香港繁体词典 (`i18n/zh-HK.json`)，同时支持 ASAR 持久化安装与 `watch` 热挂载。
 
 ---
 
@@ -77,6 +82,9 @@ node cli.js check
 
 # 2. 一键安装（ASAR 持久化注入 + 当前运行窗口 CDP 即时热生效）
 node cli.js install
+
+# 2b. macOS 一键 ASAR 持久化安装（自动更新 Info.plist 完整性哈希、保留 entitlements 重签并预载免 TUN 代理门禁）
+node scripts/install-macos-asar.js
 
 # 3. 仅对当前运行窗口进行 CDP 免改盘热挂载（客户端未运行时支持自动带调试端口拉起；v2.33.0+ 已裸开时外置终端支持 --relaunch 优雅重开）
 node cli.js live

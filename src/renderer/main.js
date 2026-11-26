@@ -6041,8 +6041,8 @@
     { value: 'US 美国', label: '🇺🇸 US 美国', labelTw: '🇺🇸 US 美國', labelEn: '🇺🇸 US United States', code: 'US', aliases: ['美国', '美国 (US)', 'united states', 'usa', 'us'] },
     { value: 'JP 日本', label: '🇯🇵 JP 日本', labelTw: '🇯🇵 JP 日本', labelEn: '🇯🇵 JP Japan', code: 'JP', aliases: ['日本', '日本 (JP)', 'japan', 'jp'] },
     { value: 'KR 韩国', label: '🇰🇷 KR 韩国', labelTw: '🇰🇷 KR 韓國', labelEn: '🇰🇷 KR South Korea', code: 'KR', aliases: ['韩国', '韩国 (KR)', 'korea', 'south korea', 'kr'] },
-    { value: 'TW 中国台湾', label: '🇹🇼 TW 中国台湾', labelTw: '🇹🇼 TW 中國台灣', labelEn: '🇹🇼 TW Taiwan', code: 'TW', aliases: ['台湾', '中国台湾 (TW)', 'taiwan', 'tw'] },
-    { value: 'HK 中国香港', label: '🇭🇰 HK 中国香港', labelTw: '🇭🇰 HK 中國香港', labelEn: '🇭🇰 HK Hong Kong', code: 'HK', aliases: ['香港', '中国香港 (HK)', 'hong kong', 'hk'] },
+    { value: 'TW 台湾', label: '🇹🇼 TW 台湾', labelTw: '🇹🇼 TW 台灣', labelEn: '🇹🇼 TW Taiwan', code: 'TW', aliases: ['台湾', '台灣', 'TW 中国台湾', '中国台湾', '中國台灣', '中国台湾 (TW)', 'taiwan', 'tw'] },
+    { value: 'HK 香港', label: '🇭🇰 HK 香港', labelTw: '🇭🇰 HK 香港', labelEn: '🇭🇰 HK Hong Kong', code: 'HK', aliases: ['香港', 'HK 中国香港', '中国香港', '中國香港', '中国香港 (HK)', 'hong kong', 'hk'] },
     { value: 'EU 欧洲', label: '🇪🇺 EU 欧洲', labelTw: '🇪🇺 EU 歐洲', labelEn: '🇪🇺 EU Europe', code: 'EU', aliases: ['欧洲', '欧洲 (EU)', 'europe', 'eu'] },
     { value: 'UK 英国', label: '🇬🇧 UK 英国', labelTw: '🇬🇧 UK 英國', labelEn: '🇬🇧 UK United Kingdom', code: 'UK', aliases: ['英国', '英国 (UK)', 'united kingdom', 'uk', 'gb', 'britain'] },
     { value: 'AU 澳大利亚', label: '🇦🇺 AU 澳大利亚', labelTw: '🇦🇺 AU 澳洲', labelEn: '🇦🇺 AU Australia', code: 'AU', aliases: ['澳大利亚', '澳大利亚 (AU)', '澳洲', 'australia', 'au'] },
@@ -7966,7 +7966,8 @@
     const speedGroupEl = el('csb-group-speed');
     if (speedGroupEl) {
       const remoteComment = isRemoteSpeedUnavailable && state.lastSpeedEval?.comment ? ` · ${state.lastSpeedEval.comment}` : '';
-      speedGroupEl.setAttribute('data-tooltip', `${speedTextEl?.textContent || '速度与轮步'}${remoteComment}`);
+      const speedFallbackTip = currentPanelLanguage === 'en' ? 'Speed & turns' : (currentPanelLanguage === 'zh-TW' ? '速度與輪步' : '速度与轮步');
+      speedGroupEl.setAttribute('data-tooltip', `${speedTextEl?.textContent || speedFallbackTip}${remoteComment}`);
       speedGroupEl.title = '';
     }
 
@@ -8239,7 +8240,9 @@
         const tl = state.sessionTimeline;
         const turnN = Array.isArray(tl?.turns) ? tl.turns.length : 0;
         const callN = Array.isArray(state.sessionCalls) ? state.sessionCalls.length : 0;
-        oDetail.textContent = turnN > 0 ? `${turnN}轮` : (callN > 0 ? `${callN}次` : '--');
+        oDetail.textContent = turnN > 0
+          ? t('overflow.turnsCount', { n: turnN })
+          : (callN > 0 ? t('overflow.callsCount', { n: callN }) : '--');
       }
       const oCache = el('overflow-cache-val');
       if (oCache) {
@@ -13137,9 +13140,17 @@
             if (pr.outcome === 'clamped_to_model_max') {
               val.textContent = isEnProj ? `Capped by model max -> ~${fmt(pr.projectedTokens)}` : (isTwProj ? `受模型上限限制 -> 預計 ${fmt(pr.projectedTokens)}（最大可用）` : `受模型上限限制 -> 预计 ${fmt(pr.projectedTokens)}（最大可用）`);
             } else if (pr.outcome === 'exceeds_client_policy') {
-              val.textContent = isEnProj ? `Exceeds policy -> ~${fmt(pr.projectedTokens)} (limit ${fmt(pr.clientLimitTokens)})` : `超出当前客户端限制 -> 预计仅保底 ${fmt(pr.projectedTokens)}（策略上限 ${fmt(pr.clientLimitTokens)}）`;
+              val.textContent = isEnProj
+                ? `Exceeds policy -> ~${fmt(pr.projectedTokens)} (limit ${fmt(pr.clientLimitTokens)})`
+                : (isTwProj
+                  ? `超出目前用戶端限制 -> 預計僅保底 ${fmt(pr.projectedTokens)}（策略上限 ${fmt(pr.clientLimitTokens)}）`
+                  : `超出当前客户端限制 -> 预计仅保底 ${fmt(pr.projectedTokens)}（策略上限 ${fmt(pr.clientLimitTokens)}）`);
             } else if (pr.outcome === 'clamped_by_client_policy') {
-              val.textContent = isEnProj ? `Capped by policy -> ~${fmt(pr.projectedTokens)} (limit ${fmt(pr.clientLimitTokens)})` : `受当前客户端限制 -> 预计 ${fmt(pr.projectedTokens)}（策略上限 ${fmt(pr.clientLimitTokens)}）`;
+              val.textContent = isEnProj
+                ? `Capped by policy -> ~${fmt(pr.projectedTokens)} (limit ${fmt(pr.clientLimitTokens)})`
+                : (isTwProj
+                  ? `受目前用戶端限制 -> 預計 ${fmt(pr.projectedTokens)}（策略上限 ${fmt(pr.clientLimitTokens)}）`
+                  : `受当前客户端限制 -> 预计 ${fmt(pr.projectedTokens)}（策略上限 ${fmt(pr.clientLimitTokens)}）`);
             } else if (pr.outcome === 'pending_restart_unconfirmed') {
               val.textContent = isEnProj ? 'Pending restart (disk updated)' : (isTwProj ? '待重啟確認（磁碟已改）' : '待验证（磁盘已改，客户端未重启）');
             } else if (pr.outcome === 'runtime_unconfirmed') {
@@ -13151,11 +13162,17 @@
             } else if (pr.outcome === 'unknown_cap') {
               val.textContent = isEnProj ? 'Model cap unknown' : '模型上限未知';
             } else if (pr.outcome === 'client_default' && pr.projectedTokens != null) {
-              val.textContent = isEnProj ? `~${fmt(pr.projectedTokens)} tokens (Policy default)` : `预计 ${fmt(pr.projectedTokens)} tokens（当前策略默认）`;
+              val.textContent = isEnProj
+                ? `~${fmt(pr.projectedTokens)} tokens (Policy default)`
+                : (isTwProj ? `預計 ${fmt(pr.projectedTokens)} tokens（目前策略預設）` : `预计 ${fmt(pr.projectedTokens)} tokens（当前策略默认）`);
             } else if (pr.outcome === 'dynamic_follow' && pr.projectedTokens != null) {
-              val.textContent = isEnProj ? `~${fmt(pr.projectedTokens)} tokens (Dynamic default)` : `预计 ${fmt(pr.projectedTokens)} tokens（Dynamic 默认）`;
+              val.textContent = isEnProj
+                ? `~${fmt(pr.projectedTokens)} tokens (Dynamic default)`
+                : (isTwProj ? `預計 ${fmt(pr.projectedTokens)} tokens（Dynamic 預設）` : `预计 ${fmt(pr.projectedTokens)} tokens（Dynamic 默认）`);
             } else if (pr.projectedTokens != null) {
-              val.textContent = isEnProj ? `~${fmt(pr.projectedTokens)} tokens` : `预计 ${fmt(pr.projectedTokens)} tokens`;
+              val.textContent = isEnProj
+                ? `~${fmt(pr.projectedTokens)} tokens`
+                : (isTwProj ? `預計 ${fmt(pr.projectedTokens)} tokens` : `预计 ${fmt(pr.projectedTokens)} tokens`);
             } else {
               val.textContent = t('models.summary.pendingConfirm');
             }
@@ -15988,6 +16005,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       applyStaticPanelTranslations(hsRoot);
     }
     syncHostSettingsUi();
+    syncOverflowMenuMetrics();
     renderComposerStatusBar();
 
     try {
@@ -18110,7 +18128,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   });
 
   async function applyProxyModuleUpdate(enableTarget) {
-    if (isProxyBusy) return;
+    if (isProxyBusy) return { ok: false, busy: true };
     isProxyBusy = true;
     const rawUrl = String(inputProxyUrl?.value ?? '').trim();
     const rawBypass = String(inputProxyBypass?.value ?? '').trim();
@@ -18119,31 +18137,44 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       btnToggleProxyModule.setAttribute('aria-busy', 'true');
     }
     syncProxySaveButtonState();
+    let outcome = { ok: false, error: null, needRestart: false, appliedUrl: rawUrl, res: null };
     try {
       await yieldForSettingsPaint();
       const res = await invokeModulesApi('toggle', 'proxy', Boolean(enableTarget), {
         proxyUrl: rawUrl || undefined,
         bypassList: rawBypass
       });
+      outcome.res = res || null;
       if (!res || !res.ok) {
         const errPayload = res;
+        const errMsg = resolveSettingsErrorText(errPayload, 'mod.proxy.toggleFail');
+        outcome.ok = false;
+        outcome.error = errMsg;
         showEnhanceResultBox(false, () => resolveSettingsErrorText(errPayload, 'mod.proxy.toggleFail'));
       } else {
         proxyInputDirty = false;
         const needRestart = Boolean(res.runtime?.proxyNeedsRestart ?? res.restartRequired);
         if (needRestart) needsRestartAfterApply = true;
         const appliedUrl = res.data?.modules?.proxy?.proxyUrl || rawUrl;
+        outcome.ok = true;
+        outcome.needRestart = needRestart;
+        outcome.appliedUrl = appliedUrl;
         if (enableTarget) {
           const msgKey = needRestart ? 'mod.proxy.savedPendingRestart' : 'mod.proxy.savedAlreadyActive';
+          outcome.message = t(msgKey, { url: appliedUrl });
           showEnhanceResultBox(true, () => t(msgKey, { url: appliedUrl }), { needsHostRestart: needRestart });
         } else {
           const msgKey = needRestart ? 'mod.proxy.disabledPendingRestart' : 'mod.proxy.disabledSaved';
+          outcome.message = t(msgKey);
           showEnhanceResultBox(true, () => t(msgKey), { needsHostRestart: needRestart });
         }
       }
       await refreshModulesDisplay({ forceProxySync: true });
     } catch (e) {
-      showEnhanceResultBox(false, () => `${t('mod.proxy.toggleFail')}: ${resolveSettingsErrorText(e, 'msg.unknownErr')}`);
+      const errMsg = `${t('mod.proxy.toggleFail')}: ${resolveSettingsErrorText(e, 'msg.unknownErr')}`;
+      outcome.ok = false;
+      outcome.error = errMsg;
+      showEnhanceResultBox(false, () => errMsg);
     } finally {
       isProxyBusy = false;
       if (btnToggleProxyModule) {
@@ -18152,6 +18183,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       }
       syncProxySaveButtonState();
     }
+    return outcome;
   }
 
   btnToggleProxyModule?.addEventListener('click', () => {
@@ -21133,7 +21165,12 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           if (inputProxyUrl && proxyInp && String(proxyInp.value || '').trim()) {
             inputProxyUrl.value = String(proxyInp.value).trim();
           }
-          void applyProxyModuleUpdate(Boolean(value)).then(() => syncHostSettingsUi());
+          void applyProxyModuleUpdate(Boolean(value)).then((out) => {
+            if (out && !out.busy) {
+              showNativeSettingsToast(out.ok ? (out.message || t('prefs.saved')) : (out.error || t('mod.proxy.toggleFail')));
+            }
+            syncHostSettingsUi();
+          });
           return;
         }
         if (key === 'proxyUrl') {
@@ -21280,7 +21317,12 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         } else if (actionName === 'applyProxy') {
           const urlVal = payload?.proxyUrl ?? inputProxyUrl?.value ?? '';
           if (inputProxyUrl) inputProxyUrl.value = String(urlVal);
-          void applyProxyModuleUpdate(true).then(() => showNativeSettingsToast(t('prefs.saved')));
+          void applyProxyModuleUpdate(true).then((out) => {
+            if (out && !out.busy) {
+              showNativeSettingsToast(out.ok ? (out.message || t('prefs.saved')) : (out.error || t('mod.proxy.toggleFail')));
+            }
+            syncHostSettingsUi();
+          });
         } else if (actionName === 'copyDiag') {
           const strict = recomputeStrictUpdateState();
           const diagPayload = JSON.stringify({
@@ -23644,7 +23686,11 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     if (limitSourceEl) {
       if (limitVal) {
         limitSourceEl.hidden = false;
-        limitSourceEl.textContent = isHostConfirmedWindow ? '宿主确认窗口' : '插件配置预算';
+        limitSourceEl.textContent = currentPanelLanguage === 'en'
+          ? (isHostConfirmedWindow ? 'Host window' : 'Plugin budget')
+          : (currentPanelLanguage === 'zh-TW'
+            ? (isHostConfirmedWindow ? '宿主確認視窗' : '外掛設定預算')
+            : (isHostConfirmedWindow ? '宿主确认窗口' : '插件配置预算'));
       } else {
         limitSourceEl.hidden = true;
         limitSourceEl.textContent = '';

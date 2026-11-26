@@ -19751,8 +19751,8 @@
             <option value="US 美国">🇺🇸 US 美国</option>
             <option value="JP 日本">🇯🇵 JP 日本</option>
             <option value="KR 韩国">🇰🇷 KR 韩国</option>
-            <option value="TW 中国台湾">🇹🇼 TW 中国台湾</option>
-            <option value="HK 中国香港">🇭🇰 HK 中国香港</option>
+            <option value="TW 台湾">🇹🇼 TW 台湾</option>
+            <option value="HK 香港">🇭🇰 HK 香港</option>
             <option value="EU 欧洲">🇪🇺 EU 欧洲</option>
             <option value="UK 英国">🇬🇧 UK 英国</option>
             <option value="AU 澳大利亚">🇦🇺 AU 澳大利亚</option>
@@ -19958,11 +19958,11 @@
             <option value="" data-i18n="plan.form.presetPlaceholder">选择预设地区 · 自动填入价格与汇率</option>
             <option value="US">🇺🇸 US 美国 · $19.99/月 · ≈ ¥134.3</option>
             <option value="KR">🇰🇷 KR 韩国 · ₩29,000/月 · ≈ ¥147.9</option>
-            <option value="HK">🇭🇰 HK 中国香港 · HK$158/月 · ≈ ¥135.4</option>
+            <option value="HK">🇭🇰 HK 香港 · HK$158/月 · ≈ ¥135.4</option>
             <option value="JP">🇯🇵 JP 日本 · ¥2,900/月 · ≈ ¥123.3</option>
             <option value="TR">🇹🇷 TR 土耳其 · ₺869.99/月 · ≈ ¥115.7</option>
             <option value="NG">🇳🇬 NG 尼日利亚 · ₦28,500/月 · ≈ ¥119.7</option>
-            <option value="TW">🇹🇼 TW 中国台湾 · NT$650/月 · ≈ ¥136.5</option>
+            <option value="TW">🇹🇼 TW 台湾 · NT$650/月 · ≈ ¥136.5</option>
             <option value="PH">🇵🇭 PH 菲律宾 · ₱1,100/月 · ≈ ¥128.7</option>
             <option value="IN">🇮🇳 IN 印度 · ₹1,950/月 · ≈ ¥148.2</option>
             <option value="GB">🇬🇧 UK 英国 · £18.99/月 · ≈ ¥166.2</option>
@@ -21497,6 +21497,8 @@ const PANEL_I18N = {
   'overflow.panelSwitcherAria': { 'zh-CN': '切换统计面板', 'zh-TW': '切換統計面板', en: 'Switch statistics panel' },
   'overflow.context': { 'zh-CN': '当前上下文', 'zh-TW': '目前 Context', en: 'Current context' },
   'overflow.contextDetail': { 'zh-CN': '上下文详情与历史', 'zh-TW': 'Context 詳情與歷史', en: 'Context & history' },
+  'overflow.turnsCount': { 'zh-CN': '{n}轮', 'zh-TW': '{n}輪', en: '{n}T' },
+  'overflow.callsCount': { 'zh-CN': '{n}次', 'zh-TW': '{n}次', en: '{n}x' },
   'overflow.speed': { 'zh-CN': '输出速度对比', 'zh-TW': '輸出速度對比', en: 'Output speed' },
   'overflow.tokens': { 'zh-CN': 'Token 累计用量', 'zh-TW': 'Token 累計用量', en: 'Token usage' },
   'overflow.cacheHit': { 'zh-CN': '缓存命中率', 'zh-TW': '快取命中率', en: 'Cache hit rate' },
@@ -24009,6 +24011,18 @@ const PANEL_I18N = {
   'ns.planTier.desc': { 'zh-CN': '用于计算月度额度与单次会话成本参考', 'zh-TW': '用於計算月度額度與單次會話成本參考', en: 'Used for monthly quota and per-session cost reference' },
   'ns.billingRegion.title': { 'zh-CN': '账单地区与显示货币', 'zh-TW': '帳單地區與顯示貨幣', en: 'Billing Region & Display Currency' },
   'ns.billingRegion.desc': { 'zh-CN': '按所选地区参考定价与汇率折算估算金额', 'zh-TW': '依所選地區參考定價與匯率折算估算金額', en: 'Estimates cost using regional reference pricing and exchange rate' },
+  'ns.billingRegion.opt.US': { 'zh-CN': 'US 美国', 'zh-TW': 'US 美國', en: 'US United States' },
+  'ns.billingRegion.opt.JP': { 'zh-CN': 'JP 日本', 'zh-TW': 'JP 日本', en: 'JP Japan' },
+  'ns.billingRegion.opt.HK': { 'zh-CN': 'HK 香港', 'zh-TW': 'HK 香港', en: 'HK Hong Kong' },
+  'ns.billingRegion.opt.TW': { 'zh-CN': 'TW 台湾', 'zh-TW': 'TW 台灣', en: 'TW Taiwan' },
+  'ns.billingRegion.opt.KR': { 'zh-CN': 'KR 韩国', 'zh-TW': 'KR 韓國', en: 'KR South Korea' },
+  'ns.billingRegion.opt.SG': { 'zh-CN': 'SG 新加坡', 'zh-TW': 'SG 新加坡', en: 'SG Singapore' },
+  'ns.billingRegion.opt.GB': { 'zh-CN': 'UK 英国', 'zh-TW': 'UK 英國', en: 'UK United Kingdom' },
+  'ns.billingRegion.opt.EU': { 'zh-CN': 'EU 欧洲', 'zh-TW': 'EU 歐洲', en: 'EU Europe' },
+  'ns.billingRegion.opt.TR': { 'zh-CN': 'TR 土耳其', 'zh-TW': 'TR 土耳其', en: 'TR Turkey' },
+  'ns.billingRegion.opt.IN': { 'zh-CN': 'IN 印度', 'zh-TW': 'IN 印度', en: 'IN India' },
+  'ns.billingRegion.opt.BR': { 'zh-CN': 'BR 巴西', 'zh-TW': 'BR 巴西', en: 'BR Brazil' },
+  'ns.billingRegion.opt.CN': { 'zh-CN': 'CN 中国大陆', 'zh-TW': 'CN 中國大陸', en: 'CN China Mainland' },
   'ns.autoCheckUpdate.title': { 'zh-CN': '启动时自动检查更新但不自动安装', 'zh-TW': '啟動時自動檢查更新但不自動安裝', en: 'Auto-check updates on startup' },
   'ns.autoCheckUpdate.desc': { 'zh-CN': '发现新版本时仅在界面内提示', 'zh-TW': '發現新版本時僅在介面內提示', en: 'Notify inside UI only without auto-installing' },
   'ns.exportDiag.desc': { 'zh-CN': '用于排查采集异常或备份当前运行态信息', 'zh-TW': '用於排查擷取異常或備份目前執行態資訊', en: 'Export current runtime state for troubleshooting' },
@@ -33286,8 +33300,8 @@ try {
     { value: 'US 美国', label: '🇺🇸 US 美国', labelTw: '🇺🇸 US 美國', labelEn: '🇺🇸 US United States', code: 'US', aliases: ['美国', '美国 (US)', 'united states', 'usa', 'us'] },
     { value: 'JP 日本', label: '🇯🇵 JP 日本', labelTw: '🇯🇵 JP 日本', labelEn: '🇯🇵 JP Japan', code: 'JP', aliases: ['日本', '日本 (JP)', 'japan', 'jp'] },
     { value: 'KR 韩国', label: '🇰🇷 KR 韩国', labelTw: '🇰🇷 KR 韓國', labelEn: '🇰🇷 KR South Korea', code: 'KR', aliases: ['韩国', '韩国 (KR)', 'korea', 'south korea', 'kr'] },
-    { value: 'TW 中国台湾', label: '🇹🇼 TW 中国台湾', labelTw: '🇹🇼 TW 中國台灣', labelEn: '🇹🇼 TW Taiwan', code: 'TW', aliases: ['台湾', '中国台湾 (TW)', 'taiwan', 'tw'] },
-    { value: 'HK 中国香港', label: '🇭🇰 HK 中国香港', labelTw: '🇭🇰 HK 中國香港', labelEn: '🇭🇰 HK Hong Kong', code: 'HK', aliases: ['香港', '中国香港 (HK)', 'hong kong', 'hk'] },
+    { value: 'TW 台湾', label: '🇹🇼 TW 台湾', labelTw: '🇹🇼 TW 台灣', labelEn: '🇹🇼 TW Taiwan', code: 'TW', aliases: ['台湾', '台灣', 'TW 中国台湾', '中国台湾', '中國台灣', '中国台湾 (TW)', 'taiwan', 'tw'] },
+    { value: 'HK 香港', label: '🇭🇰 HK 香港', labelTw: '🇭🇰 HK 香港', labelEn: '🇭🇰 HK Hong Kong', code: 'HK', aliases: ['香港', 'HK 中国香港', '中国香港', '中國香港', '中国香港 (HK)', 'hong kong', 'hk'] },
     { value: 'EU 欧洲', label: '🇪🇺 EU 欧洲', labelTw: '🇪🇺 EU 歐洲', labelEn: '🇪🇺 EU Europe', code: 'EU', aliases: ['欧洲', '欧洲 (EU)', 'europe', 'eu'] },
     { value: 'UK 英国', label: '🇬🇧 UK 英国', labelTw: '🇬🇧 UK 英國', labelEn: '🇬🇧 UK United Kingdom', code: 'UK', aliases: ['英国', '英国 (UK)', 'united kingdom', 'uk', 'gb', 'britain'] },
     { value: 'AU 澳大利亚', label: '🇦🇺 AU 澳大利亚', labelTw: '🇦🇺 AU 澳洲', labelEn: '🇦🇺 AU Australia', code: 'AU', aliases: ['澳大利亚', '澳大利亚 (AU)', '澳洲', 'australia', 'au'] },
@@ -37202,7 +37216,8 @@ let activeCnyTimerId = null;
     const speedGroupEl = el('csb-group-speed');
     if (speedGroupEl) {
       const remoteComment = isRemoteSpeedUnavailable && state.lastSpeedEval?.comment ? ` · ${state.lastSpeedEval.comment}` : '';
-      speedGroupEl.setAttribute('data-tooltip', `${speedTextEl?.textContent || '速度与轮步'}${remoteComment}`);
+      const speedFallbackTip = currentPanelLanguage === 'en' ? 'Speed & turns' : (currentPanelLanguage === 'zh-TW' ? '速度與輪步' : '速度与轮步');
+      speedGroupEl.setAttribute('data-tooltip', `${speedTextEl?.textContent || speedFallbackTip}${remoteComment}`);
       speedGroupEl.title = '';
     }
 
@@ -37475,7 +37490,9 @@ let activeCnyTimerId = null;
         const tl = state.sessionTimeline;
         const turnN = Array.isArray(tl?.turns) ? tl.turns.length : 0;
         const callN = Array.isArray(state.sessionCalls) ? state.sessionCalls.length : 0;
-        oDetail.textContent = turnN > 0 ? `${turnN}轮` : (callN > 0 ? `${callN}次` : '--');
+        oDetail.textContent = turnN > 0
+          ? t('overflow.turnsCount', { n: turnN })
+          : (callN > 0 ? t('overflow.callsCount', { n: callN }) : '--');
       }
       const oCache = el('overflow-cache-val');
       if (oCache) {
@@ -42373,9 +42390,17 @@ let activeCnyTimerId = null;
             if (pr.outcome === 'clamped_to_model_max') {
               val.textContent = isEnProj ? `Capped by model max -> ~${fmt(pr.projectedTokens)}` : (isTwProj ? `受模型上限限制 -> 預計 ${fmt(pr.projectedTokens)}（最大可用）` : `受模型上限限制 -> 预计 ${fmt(pr.projectedTokens)}（最大可用）`);
             } else if (pr.outcome === 'exceeds_client_policy') {
-              val.textContent = isEnProj ? `Exceeds policy -> ~${fmt(pr.projectedTokens)} (limit ${fmt(pr.clientLimitTokens)})` : `超出当前客户端限制 -> 预计仅保底 ${fmt(pr.projectedTokens)}（策略上限 ${fmt(pr.clientLimitTokens)}）`;
+              val.textContent = isEnProj
+                ? `Exceeds policy -> ~${fmt(pr.projectedTokens)} (limit ${fmt(pr.clientLimitTokens)})`
+                : (isTwProj
+                  ? `超出目前用戶端限制 -> 預計僅保底 ${fmt(pr.projectedTokens)}（策略上限 ${fmt(pr.clientLimitTokens)}）`
+                  : `超出当前客户端限制 -> 预计仅保底 ${fmt(pr.projectedTokens)}（策略上限 ${fmt(pr.clientLimitTokens)}）`);
             } else if (pr.outcome === 'clamped_by_client_policy') {
-              val.textContent = isEnProj ? `Capped by policy -> ~${fmt(pr.projectedTokens)} (limit ${fmt(pr.clientLimitTokens)})` : `受当前客户端限制 -> 预计 ${fmt(pr.projectedTokens)}（策略上限 ${fmt(pr.clientLimitTokens)}）`;
+              val.textContent = isEnProj
+                ? `Capped by policy -> ~${fmt(pr.projectedTokens)} (limit ${fmt(pr.clientLimitTokens)})`
+                : (isTwProj
+                  ? `受目前用戶端限制 -> 預計 ${fmt(pr.projectedTokens)}（策略上限 ${fmt(pr.clientLimitTokens)}）`
+                  : `受当前客户端限制 -> 预计 ${fmt(pr.projectedTokens)}（策略上限 ${fmt(pr.clientLimitTokens)}）`);
             } else if (pr.outcome === 'pending_restart_unconfirmed') {
               val.textContent = isEnProj ? 'Pending restart (disk updated)' : (isTwProj ? '待重啟確認（磁碟已改）' : '待验证（磁盘已改，客户端未重启）');
             } else if (pr.outcome === 'runtime_unconfirmed') {
@@ -42387,11 +42412,17 @@ let activeCnyTimerId = null;
             } else if (pr.outcome === 'unknown_cap') {
               val.textContent = isEnProj ? 'Model cap unknown' : '模型上限未知';
             } else if (pr.outcome === 'client_default' && pr.projectedTokens != null) {
-              val.textContent = isEnProj ? `~${fmt(pr.projectedTokens)} tokens (Policy default)` : `预计 ${fmt(pr.projectedTokens)} tokens（当前策略默认）`;
+              val.textContent = isEnProj
+                ? `~${fmt(pr.projectedTokens)} tokens (Policy default)`
+                : (isTwProj ? `預計 ${fmt(pr.projectedTokens)} tokens（目前策略預設）` : `预计 ${fmt(pr.projectedTokens)} tokens（当前策略默认）`);
             } else if (pr.outcome === 'dynamic_follow' && pr.projectedTokens != null) {
-              val.textContent = isEnProj ? `~${fmt(pr.projectedTokens)} tokens (Dynamic default)` : `预计 ${fmt(pr.projectedTokens)} tokens（Dynamic 默认）`;
+              val.textContent = isEnProj
+                ? `~${fmt(pr.projectedTokens)} tokens (Dynamic default)`
+                : (isTwProj ? `預計 ${fmt(pr.projectedTokens)} tokens（Dynamic 預設）` : `预计 ${fmt(pr.projectedTokens)} tokens（Dynamic 默认）`);
             } else if (pr.projectedTokens != null) {
-              val.textContent = isEnProj ? `~${fmt(pr.projectedTokens)} tokens` : `预计 ${fmt(pr.projectedTokens)} tokens`;
+              val.textContent = isEnProj
+                ? `~${fmt(pr.projectedTokens)} tokens`
+                : (isTwProj ? `預計 ${fmt(pr.projectedTokens)} tokens` : `预计 ${fmt(pr.projectedTokens)} tokens`);
             } else {
               val.textContent = t('models.summary.pendingConfirm');
             }
@@ -45224,6 +45255,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       applyStaticPanelTranslations(hsRoot);
     }
     syncHostSettingsUi();
+    syncOverflowMenuMetrics();
     renderComposerStatusBar();
 
     try {
@@ -47346,7 +47378,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   });
 
   async function applyProxyModuleUpdate(enableTarget) {
-    if (isProxyBusy) return;
+    if (isProxyBusy) return { ok: false, busy: true };
     isProxyBusy = true;
     const rawUrl = String(inputProxyUrl?.value ?? '').trim();
     const rawBypass = String(inputProxyBypass?.value ?? '').trim();
@@ -47355,31 +47387,44 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       btnToggleProxyModule.setAttribute('aria-busy', 'true');
     }
     syncProxySaveButtonState();
+    let outcome = { ok: false, error: null, needRestart: false, appliedUrl: rawUrl, res: null };
     try {
       await yieldForSettingsPaint();
       const res = await invokeModulesApi('toggle', 'proxy', Boolean(enableTarget), {
         proxyUrl: rawUrl || undefined,
         bypassList: rawBypass
       });
+      outcome.res = res || null;
       if (!res || !res.ok) {
         const errPayload = res;
+        const errMsg = resolveSettingsErrorText(errPayload, 'mod.proxy.toggleFail');
+        outcome.ok = false;
+        outcome.error = errMsg;
         showEnhanceResultBox(false, () => resolveSettingsErrorText(errPayload, 'mod.proxy.toggleFail'));
       } else {
         proxyInputDirty = false;
         const needRestart = Boolean(res.runtime?.proxyNeedsRestart ?? res.restartRequired);
         if (needRestart) needsRestartAfterApply = true;
         const appliedUrl = res.data?.modules?.proxy?.proxyUrl || rawUrl;
+        outcome.ok = true;
+        outcome.needRestart = needRestart;
+        outcome.appliedUrl = appliedUrl;
         if (enableTarget) {
           const msgKey = needRestart ? 'mod.proxy.savedPendingRestart' : 'mod.proxy.savedAlreadyActive';
+          outcome.message = t(msgKey, { url: appliedUrl });
           showEnhanceResultBox(true, () => t(msgKey, { url: appliedUrl }), { needsHostRestart: needRestart });
         } else {
           const msgKey = needRestart ? 'mod.proxy.disabledPendingRestart' : 'mod.proxy.disabledSaved';
+          outcome.message = t(msgKey);
           showEnhanceResultBox(true, () => t(msgKey), { needsHostRestart: needRestart });
         }
       }
       await refreshModulesDisplay({ forceProxySync: true });
     } catch (e) {
-      showEnhanceResultBox(false, () => `${t('mod.proxy.toggleFail')}: ${resolveSettingsErrorText(e, 'msg.unknownErr')}`);
+      const errMsg = `${t('mod.proxy.toggleFail')}: ${resolveSettingsErrorText(e, 'msg.unknownErr')}`;
+      outcome.ok = false;
+      outcome.error = errMsg;
+      showEnhanceResultBox(false, () => errMsg);
     } finally {
       isProxyBusy = false;
       if (btnToggleProxyModule) {
@@ -47388,6 +47433,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       }
       syncProxySaveButtonState();
     }
+    return outcome;
   }
 
   btnToggleProxyModule?.addEventListener('click', () => {
@@ -55964,18 +56010,18 @@ const {
         <div class="ag-ns-control ag-ns-control-pair">
           <select id="ag-ns-sel-billingRegion" class="ag-ns-select" data-ag-ns-select="billingRegion">
             <option value="未知" data-i18n="plan.region.unknown">未知</option>
-            <option value="US">US 美国</option>
-            <option value="JP">JP 日本</option>
-            <option value="HK">HK 中国香港</option>
-            <option value="TW">TW 中国台湾</option>
-            <option value="KR">KR 韩国</option>
-            <option value="SG">SG 新加坡</option>
-            <option value="GB">UK 英国</option>
-            <option value="EU">EU 欧洲</option>
-            <option value="TR">TR 土耳其</option>
-            <option value="IN">IN 印度</option>
-            <option value="BR">BR 巴西</option>
-            <option value="CN">CN 中国大陆</option>
+            <option value="US" data-i18n="ns.billingRegion.opt.US">US 美國</option>
+            <option value="JP" data-i18n="ns.billingRegion.opt.JP">JP 日本</option>
+            <option value="HK" data-i18n="ns.billingRegion.opt.HK">HK 香港</option>
+            <option value="TW" data-i18n="ns.billingRegion.opt.TW">TW 台灣</option>
+            <option value="KR" data-i18n="ns.billingRegion.opt.KR">KR 韓國</option>
+            <option value="SG" data-i18n="ns.billingRegion.opt.SG">SG 新加坡</option>
+            <option value="GB" data-i18n="ns.billingRegion.opt.GB">UK 英國</option>
+            <option value="EU" data-i18n="ns.billingRegion.opt.EU">EU 歐洲</option>
+            <option value="TR" data-i18n="ns.billingRegion.opt.TR">TR 土耳其</option>
+            <option value="IN" data-i18n="ns.billingRegion.opt.IN">IN 印度</option>
+            <option value="BR" data-i18n="ns.billingRegion.opt.BR">BR 巴西</option>
+            <option value="CN" data-i18n="ns.billingRegion.opt.CN">CN 中國大陸</option>
           </select>
           <select id="ag-ns-sel-displayCurrency" class="ag-ns-select" data-ag-ns-select="displayCurrency">
             <option value="USD">USD</option>
@@ -55985,6 +56031,13 @@ const {
             <option value="JPY">JPY</option>
             <option value="EUR">EUR</option>
             <option value="GBP">GBP</option>
+            <option value="TRY">TRY</option>
+            <option value="KRW">KRW</option>
+            <option value="SGD">SGD</option>
+            <option value="INR">INR</option>
+            <option value="BRL">BRL</option>
+            <option value="AUD">AUD</option>
+            <option value="CAD">CAD</option>
           </select>
         </div>
       </div>
@@ -56214,6 +56267,16 @@ const {
 
     var focusIdx = -1;
     var visibleOpts = [];
+    var currentSearchKw = '';
+    var lastEntriesSig = '';
+
+    function computeEntriesSig(entries) {
+      var parts = [];
+      for (var i = 0; i < entries.length; i++) {
+        parts.push(entries[i].isGroup ? ('G:' + entries[i].label) : (entries[i].value + '=' + entries[i].label));
+      }
+      return parts.join('|');
+    }
 
     function focusTriggerNoScroll() {
       if (typeof trigger.focus !== 'function') return;
@@ -56237,6 +56300,7 @@ const {
       if (card) card.classList?.remove?.('is-dropdown-open');
       if (group) group.classList?.remove?.('is-dropdown-open');
       focusIdx = -1;
+      currentSearchKw = '';
       if (restoreFocus) focusTriggerNoScroll();
     }
 
@@ -56244,8 +56308,8 @@ const {
       if (!entry) return;
       var changed = String(sel.value ?? '') !== String(entry.value ?? '');
       sel.value = entry.value;
-      syncLabel();
       closeMenu(true);
+      syncLabel();
       if (changed) {
         if (typeof Event !== 'undefined') {
           sel.dispatchEvent?.(new Event('change', { bubbles: true }));
@@ -56270,8 +56334,10 @@ const {
       if (typeof listBox.replaceChildren === 'function') listBox.replaceChildren();
       else listBox.innerHTML = '';
 
-      var kw = String(filterKw || '').trim().toLowerCase();
+      currentSearchKw = String(filterKw || '');
+      var kw = currentSearchKw.trim().toLowerCase();
       var allEntries = collectNativeSelectEntries(sel);
+      lastEntriesSig = computeEntriesSig(allEntries);
       var curVal = String(sel.value ?? '');
       var filtered = [];
       var pendingGroup = null;
@@ -56473,7 +56539,19 @@ const {
       if (labelEl.textContent !== txt) labelEl.textContent = txt;
       trigger.title = txt;
       if (wrap.classList?.contains?.('is-open')) {
-        renderMenuItems('');
+        var curEntries = collectNativeSelectEntries(sel);
+        var nextSig = computeEntriesSig(curEntries);
+        if (nextSig !== lastEntriesSig) {
+          renderMenuItems(currentSearchKw);
+        } else {
+          var curVal = String(sel.value ?? '');
+          var itemEls = menu.querySelectorAll ? menu.querySelectorAll('.ag-ns-dd-item') : [];
+          for (var i = 0; i < itemEls.length; i++) {
+            var isSel = itemEls[i].getAttribute?.('data-value') === curVal;
+            itemEls[i].classList?.toggle?.('is-selected', isSel);
+            itemEls[i].setAttribute?.('aria-selected', isSel ? 'true' : 'false');
+          }
+        }
       }
     }
 
@@ -56709,6 +56787,7 @@ const {
     }
 
     var selects = container.querySelectorAll ? container.querySelectorAll('[data-ag-ns-select]') : [];
+    var selDoc = container.ownerDocument || (typeof document !== 'undefined' ? document : null);
     for (var k = 0; k < selects.length; k++) {
       var sel = selects[k];
       var selKey = sel.getAttribute('data-ag-ns-select');
@@ -56719,8 +56798,19 @@ const {
           legacyOpt.hidden = !isLegacy;
         }
       }
-      if (settings[selKey] !== undefined && sel.value !== String(settings[selKey]) && root.activeElement !== sel) {
-        sel.value = String(settings[selKey]);
+      var isDdOpen = Boolean(sel._agNsDdCtrl?.wrap?.classList?.contains?.('is-open'));
+      if (settings[selKey] !== undefined && sel.value !== String(settings[selKey]) && root.activeElement !== sel && !isDdOpen) {
+        var nextSelVal = String(settings[selKey]);
+        if (selKey === 'displayCurrency' && nextSelVal && sel.options && selDoc && typeof selDoc.createElement === 'function') {
+          var hasOpt = Array.from(sel.options).some(function (o) { return String(o.value ?? '') === nextSelVal; });
+          if (!hasOpt) {
+            var dynOpt = selDoc.createElement('option');
+            dynOpt.value = nextSelVal;
+            dynOpt.textContent = nextSelVal;
+            sel.appendChild(dynOpt);
+          }
+        }
+        sel.value = nextSelVal;
       }
     }
     syncAllNativeSelectDropdowns(container);
@@ -56765,7 +56855,9 @@ const {
         if (status.autoSwitchCandidates.length === 0 && doc) {
           var emptySpan = doc.createElement('span');
           emptySpan.className = 'ag-ns-row-desc';
-          emptySpan.textContent = status.autoSwitchEmptyCandidatesText || '暂无可切入的备选账号';
+          var candLang = String(settings.panelLanguage || 'zh-CN');
+          var fallbackNoCand = candLang === 'en' ? 'No backup accounts available' : (candLang === 'zh-TW' ? '暫無可切入的備選帳號' : '暂无可切入的备选账号');
+          emptySpan.textContent = status.autoSwitchEmptyCandidatesText || fallbackNoCand;
           candWrap.appendChild(emptySpan);
         } else if (doc) {
           for (var ci = 0; ci < status.autoSwitchCandidates.length; ci++) {
@@ -56856,7 +56948,10 @@ const {
 
     var proxyBadge = byId(root, 'ag-ns-proxy-badge');
     if (proxyBadge) {
-      proxyBadge.textContent = status.proxyBadgeText || (settings.proxyEnabled ? '已启用' : '未启用');
+      var uiLang = String(settings.panelLanguage || 'zh-CN');
+      var fallbackProxyOn = uiLang === 'en' ? 'Enabled' : (uiLang === 'zh-TW' ? '已啟用' : '已启用');
+      var fallbackProxyOff = uiLang === 'en' ? 'Disabled' : (uiLang === 'zh-TW' ? '未啟用' : '未启用');
+      proxyBadge.textContent = status.proxyBadgeText || (settings.proxyEnabled ? fallbackProxyOn : fallbackProxyOff);
       proxyBadge.className = 'ag-ns-pill ' + (status.proxyBadgeClass || (settings.proxyEnabled ? 'is-accent' : ''));
     }
     var proxyDesc = byId(root, 'ag-ns-proxy-desc');
@@ -58566,7 +58661,12 @@ function createHostSettingsController(deps = {}) {
           if (inputProxyUrl && proxyInp && String(proxyInp.value || '').trim()) {
             inputProxyUrl.value = String(proxyInp.value).trim();
           }
-          void applyProxyModuleUpdate(Boolean(value)).then(() => syncHostSettingsUi());
+          void applyProxyModuleUpdate(Boolean(value)).then((out) => {
+            if (out && !out.busy) {
+              showNativeSettingsToast(out.ok ? (out.message || t('prefs.saved')) : (out.error || t('mod.proxy.toggleFail')));
+            }
+            syncHostSettingsUi();
+          });
           return;
         }
         if (key === 'proxyUrl') {
@@ -58713,7 +58813,12 @@ function createHostSettingsController(deps = {}) {
         } else if (actionName === 'applyProxy') {
           const urlVal = payload?.proxyUrl ?? inputProxyUrl?.value ?? '';
           if (inputProxyUrl) inputProxyUrl.value = String(urlVal);
-          void applyProxyModuleUpdate(true).then(() => showNativeSettingsToast(t('prefs.saved')));
+          void applyProxyModuleUpdate(true).then((out) => {
+            if (out && !out.busy) {
+              showNativeSettingsToast(out.ok ? (out.message || t('prefs.saved')) : (out.error || t('mod.proxy.toggleFail')));
+            }
+            syncHostSettingsUi();
+          });
         } else if (actionName === 'copyDiag') {
           const strict = recomputeStrictUpdateState();
           const diagPayload = JSON.stringify({
@@ -63550,7 +63655,11 @@ function initCrossSessionInsightsControls() {
     if (limitSourceEl) {
       if (limitVal) {
         limitSourceEl.hidden = false;
-        limitSourceEl.textContent = isHostConfirmedWindow ? '宿主确认窗口' : '插件配置预算';
+        limitSourceEl.textContent = currentPanelLanguage === 'en'
+          ? (isHostConfirmedWindow ? 'Host window' : 'Plugin budget')
+          : (currentPanelLanguage === 'zh-TW'
+            ? (isHostConfirmedWindow ? '宿主確認視窗' : '外掛設定預算')
+            : (isHostConfirmedWindow ? '宿主确认窗口' : '插件配置预算'));
       } else {
         limitSourceEl.hidden = true;
         limitSourceEl.textContent = '';
@@ -71280,7 +71389,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
   }
 
   globalThis.__AGContextMeter = {
-    buildId: '07c615806dd500d6',
+    buildId: 'a513f3f3d5bb81fe',
     version: METER_RENDERER_VERSION,
     ensureAlive: () => {
       if (state.disposed) return false;

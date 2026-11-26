@@ -1250,15 +1250,15 @@ test('custom dropdowns for country, region, and currency support code/symbol sea
   countrySearch.trigger('input', { target: { value: 'TW' } });
 
   const countryItems = countryMenu.children.find(c => c.className === 'ag-dropdown-list-container')?.children || [];
-  const twItem = countryItems.find(it => it.children?.some?.(c => c.textContent && c.textContent.includes('中国台湾')));
+  const twItem = countryItems.find(it => it.children?.some?.(c => c.textContent && c.textContent.includes('台湾')));
   assert.ok(twItem, 'Taiwan item filtered by code TW');
   assert.ok(!countryItems.some(it => it.children?.some?.(c => c.textContent && c.textContent.includes('美国'))), 'US filtered out');
 
   // 点击选中台湾
   twItem.click();
   await h.flush();
-  assert.equal(api.getPlanSettings().country, 'TW 中国台湾');
-  assert.equal(h.elements.get('direct-country-label').textContent, '🇹🇼 TW 中国台湾');
+  assert.equal(api.getPlanSettings().country, 'TW 台湾');
+  assert.equal(h.elements.get('direct-country-label').textContent, '🇹🇼 TW 台湾');
 
   // 3. 验证「币种」统一定制下拉：展开、搜索符号 "AU$" 过滤出澳元、选择后保存
   const curTrigger = h.elements.get('direct-currency-trigger');

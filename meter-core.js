@@ -5035,8 +5035,8 @@
   // 订阅地区参考价与静态汇率，供本地估算使用 · 基准货币 CNY · 2026-11
   const SUBSCRIPTION_REGIONS_PRESET = [
     // 亚太与大洋洲
-    { id: 'TW', name: '中国台湾', nameTw: '中國台灣', nameEn: 'Taiwan', flag: '🇹🇼', currency: 'TWD', symbol: 'NT$', monthlyPrice: 650, rateToCNY: 0.21, aliases: ['tw', 'ntd', 'twd', 'taiwan', '台湾', '台灣', '中国台湾', '中國台灣', '台区', '台區'] },
-    { id: 'HK', name: '中国香港', nameTw: '中國香港', nameEn: 'Hong Kong', flag: '🇭🇰', currency: 'HKD', symbol: 'HK$', monthlyPrice: 158.00, rateToCNY: 0.857, aliases: ['hk', 'hong kong', '香港', '中国香港', '中國香港', '港区', '港區'] },
+    { id: 'TW', name: '台湾', nameTw: '台灣', nameEn: 'Taiwan', flag: '🇹🇼', currency: 'TWD', symbol: 'NT$', monthlyPrice: 650, rateToCNY: 0.21, aliases: ['tw', 'ntd', 'twd', 'taiwan', '台湾', '台灣', '中国台湾', '中國台灣', '台区', '台區'] },
+    { id: 'HK', name: '香港', nameTw: '香港', nameEn: 'Hong Kong', flag: '🇭🇰', currency: 'HKD', symbol: 'HK$', monthlyPrice: 158.00, rateToCNY: 0.857, aliases: ['hk', 'hong kong', '香港', '中国香港', '中國香港', '港区', '港區'] },
     { id: 'JP', name: '日本', nameTw: '日本', nameEn: 'Japan', flag: '🇯🇵', currency: 'JPY', symbol: '¥', monthlyPrice: 2900, rateToCNY: 0.0425, aliases: ['jp', 'japan', '日本', '日区', '日區'] },
     { id: 'KR', name: '韩国', nameTw: '韓國', nameEn: 'South Korea', flag: '🇰🇷', currency: 'KRW', symbol: '₩', monthlyPrice: 29000, rateToCNY: 0.0051, aliases: ['kr', 'korea', 'south korea', '韩国', '韓國', '韩区', '韓區'] },
     { id: 'AU', name: '澳大利亚', nameTw: '澳洲', nameEn: 'Australia', flag: '🇦🇺', currency: 'AUD', symbol: 'AU$', monthlyPrice: 32.99, rateToCNY: 4.45, aliases: ['au', 'aud', 'australia', '澳大利亚', '澳洲', '澳大利亞', '澳区', '澳區', '澳大利亚 (澳区)', '澳洲 (澳區)'] },
@@ -5567,7 +5567,16 @@
       } else if (matchedRegionPreset && effLookupSpecKey !== 'unknown') {
         const refObj = getRegionPlanReferencePrice(matchedRegionPreset, effLookupSpecKey);
         if (refObj.available && refObj.monthlyPrice !== null) {
-          actualPricePaid = Number(refObj.monthlyPrice);
+          let resolvedRefPrice = Number(refObj.monthlyPrice);
+          if (isManualCurrency && refObj.currency && refObj.currency !== currency) {
+            const converted = convertCurrency(resolvedRefPrice, refObj.currency, currency, matchedRegionPreset.id);
+            if (converted !== null && Number.isFinite(converted)) {
+              resolvedRefPrice = (currency === 'JPY' || currency === 'KRW' || currency === 'VND' || currency === 'IDR' || currency === 'CLP' || currency === 'COP' || currency === 'HUF' || currency === 'TWD' || currency === 'INR' || currency === 'NGN')
+                ? Math.round(converted)
+                : Number(converted.toFixed(2));
+            }
+          }
+          actualPricePaid = resolvedRefPrice;
           isPriceEstimated = true;
           priceSource = 'preset_region';
           billingCycle = effectiveCustom?.billingCycle || '月付';

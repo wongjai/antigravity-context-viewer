@@ -1605,18 +1605,18 @@ const {
         <div class="ag-ns-control ag-ns-control-pair">
           <select id="ag-ns-sel-billingRegion" class="ag-ns-select" data-ag-ns-select="billingRegion">
             <option value="未知" data-i18n="plan.region.unknown">未知</option>
-            <option value="US">US 美国</option>
-            <option value="JP">JP 日本</option>
-            <option value="HK">HK 中国香港</option>
-            <option value="TW">TW 中国台湾</option>
-            <option value="KR">KR 韩国</option>
-            <option value="SG">SG 新加坡</option>
-            <option value="GB">UK 英国</option>
-            <option value="EU">EU 欧洲</option>
-            <option value="TR">TR 土耳其</option>
-            <option value="IN">IN 印度</option>
-            <option value="BR">BR 巴西</option>
-            <option value="CN">CN 中国大陆</option>
+            <option value="US" data-i18n="ns.billingRegion.opt.US">US 美國</option>
+            <option value="JP" data-i18n="ns.billingRegion.opt.JP">JP 日本</option>
+            <option value="HK" data-i18n="ns.billingRegion.opt.HK">HK 香港</option>
+            <option value="TW" data-i18n="ns.billingRegion.opt.TW">TW 台灣</option>
+            <option value="KR" data-i18n="ns.billingRegion.opt.KR">KR 韓國</option>
+            <option value="SG" data-i18n="ns.billingRegion.opt.SG">SG 新加坡</option>
+            <option value="GB" data-i18n="ns.billingRegion.opt.GB">UK 英國</option>
+            <option value="EU" data-i18n="ns.billingRegion.opt.EU">EU 歐洲</option>
+            <option value="TR" data-i18n="ns.billingRegion.opt.TR">TR 土耳其</option>
+            <option value="IN" data-i18n="ns.billingRegion.opt.IN">IN 印度</option>
+            <option value="BR" data-i18n="ns.billingRegion.opt.BR">BR 巴西</option>
+            <option value="CN" data-i18n="ns.billingRegion.opt.CN">CN 中國大陸</option>
           </select>
           <select id="ag-ns-sel-displayCurrency" class="ag-ns-select" data-ag-ns-select="displayCurrency">
             <option value="USD">USD</option>
@@ -1626,6 +1626,13 @@ const {
             <option value="JPY">JPY</option>
             <option value="EUR">EUR</option>
             <option value="GBP">GBP</option>
+            <option value="TRY">TRY</option>
+            <option value="KRW">KRW</option>
+            <option value="SGD">SGD</option>
+            <option value="INR">INR</option>
+            <option value="BRL">BRL</option>
+            <option value="AUD">AUD</option>
+            <option value="CAD">CAD</option>
           </select>
         </div>
       </div>
@@ -1855,6 +1862,16 @@ const {
 
     var focusIdx = -1;
     var visibleOpts = [];
+    var currentSearchKw = '';
+    var lastEntriesSig = '';
+
+    function computeEntriesSig(entries) {
+      var parts = [];
+      for (var i = 0; i < entries.length; i++) {
+        parts.push(entries[i].isGroup ? ('G:' + entries[i].label) : (entries[i].value + '=' + entries[i].label));
+      }
+      return parts.join('|');
+    }
 
     function focusTriggerNoScroll() {
       if (typeof trigger.focus !== 'function') return;
@@ -1878,6 +1895,7 @@ const {
       if (card) card.classList?.remove?.('is-dropdown-open');
       if (group) group.classList?.remove?.('is-dropdown-open');
       focusIdx = -1;
+      currentSearchKw = '';
       if (restoreFocus) focusTriggerNoScroll();
     }
 
@@ -1885,8 +1903,8 @@ const {
       if (!entry) return;
       var changed = String(sel.value ?? '') !== String(entry.value ?? '');
       sel.value = entry.value;
-      syncLabel();
       closeMenu(true);
+      syncLabel();
       if (changed) {
         if (typeof Event !== 'undefined') {
           sel.dispatchEvent?.(new Event('change', { bubbles: true }));
@@ -1911,8 +1929,10 @@ const {
       if (typeof listBox.replaceChildren === 'function') listBox.replaceChildren();
       else listBox.innerHTML = '';
 
-      var kw = String(filterKw || '').trim().toLowerCase();
+      currentSearchKw = String(filterKw || '');
+      var kw = currentSearchKw.trim().toLowerCase();
       var allEntries = collectNativeSelectEntries(sel);
+      lastEntriesSig = computeEntriesSig(allEntries);
       var curVal = String(sel.value ?? '');
       var filtered = [];
       var pendingGroup = null;
@@ -2114,7 +2134,19 @@ const {
       if (labelEl.textContent !== txt) labelEl.textContent = txt;
       trigger.title = txt;
       if (wrap.classList?.contains?.('is-open')) {
-        renderMenuItems('');
+        var curEntries = collectNativeSelectEntries(sel);
+        var nextSig = computeEntriesSig(curEntries);
+        if (nextSig !== lastEntriesSig) {
+          renderMenuItems(currentSearchKw);
+        } else {
+          var curVal = String(sel.value ?? '');
+          var itemEls = menu.querySelectorAll ? menu.querySelectorAll('.ag-ns-dd-item') : [];
+          for (var i = 0; i < itemEls.length; i++) {
+            var isSel = itemEls[i].getAttribute?.('data-value') === curVal;
+            itemEls[i].classList?.toggle?.('is-selected', isSel);
+            itemEls[i].setAttribute?.('aria-selected', isSel ? 'true' : 'false');
+          }
+        }
       }
     }
 
@@ -2350,6 +2382,7 @@ const {
     }
 
     var selects = container.querySelectorAll ? container.querySelectorAll('[data-ag-ns-select]') : [];
+    var selDoc = container.ownerDocument || (typeof document !== 'undefined' ? document : null);
     for (var k = 0; k < selects.length; k++) {
       var sel = selects[k];
       var selKey = sel.getAttribute('data-ag-ns-select');
@@ -2360,8 +2393,19 @@ const {
           legacyOpt.hidden = !isLegacy;
         }
       }
-      if (settings[selKey] !== undefined && sel.value !== String(settings[selKey]) && root.activeElement !== sel) {
-        sel.value = String(settings[selKey]);
+      var isDdOpen = Boolean(sel._agNsDdCtrl?.wrap?.classList?.contains?.('is-open'));
+      if (settings[selKey] !== undefined && sel.value !== String(settings[selKey]) && root.activeElement !== sel && !isDdOpen) {
+        var nextSelVal = String(settings[selKey]);
+        if (selKey === 'displayCurrency' && nextSelVal && sel.options && selDoc && typeof selDoc.createElement === 'function') {
+          var hasOpt = Array.from(sel.options).some(function (o) { return String(o.value ?? '') === nextSelVal; });
+          if (!hasOpt) {
+            var dynOpt = selDoc.createElement('option');
+            dynOpt.value = nextSelVal;
+            dynOpt.textContent = nextSelVal;
+            sel.appendChild(dynOpt);
+          }
+        }
+        sel.value = nextSelVal;
       }
     }
     syncAllNativeSelectDropdowns(container);
@@ -2406,7 +2450,9 @@ const {
         if (status.autoSwitchCandidates.length === 0 && doc) {
           var emptySpan = doc.createElement('span');
           emptySpan.className = 'ag-ns-row-desc';
-          emptySpan.textContent = status.autoSwitchEmptyCandidatesText || '暂无可切入的备选账号';
+          var candLang = String(settings.panelLanguage || 'zh-CN');
+          var fallbackNoCand = candLang === 'en' ? 'No backup accounts available' : (candLang === 'zh-TW' ? '暫無可切入的備選帳號' : '暂无可切入的备选账号');
+          emptySpan.textContent = status.autoSwitchEmptyCandidatesText || fallbackNoCand;
           candWrap.appendChild(emptySpan);
         } else if (doc) {
           for (var ci = 0; ci < status.autoSwitchCandidates.length; ci++) {
@@ -2497,7 +2543,10 @@ const {
 
     var proxyBadge = byId(root, 'ag-ns-proxy-badge');
     if (proxyBadge) {
-      proxyBadge.textContent = status.proxyBadgeText || (settings.proxyEnabled ? '已启用' : '未启用');
+      var uiLang = String(settings.panelLanguage || 'zh-CN');
+      var fallbackProxyOn = uiLang === 'en' ? 'Enabled' : (uiLang === 'zh-TW' ? '已啟用' : '已启用');
+      var fallbackProxyOff = uiLang === 'en' ? 'Disabled' : (uiLang === 'zh-TW' ? '未啟用' : '未启用');
+      proxyBadge.textContent = status.proxyBadgeText || (settings.proxyEnabled ? fallbackProxyOn : fallbackProxyOff);
       proxyBadge.className = 'ag-ns-pill ' + (status.proxyBadgeClass || (settings.proxyEnabled ? 'is-accent' : ''));
     }
     var proxyDesc = byId(root, 'ag-ns-proxy-desc');
