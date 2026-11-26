@@ -280,7 +280,9 @@ function inspectHostRecoveryState(options = {}) {
   };
   const savedEnhanceIntent = {
     promptTier: cfg.modules?.enhance?.promptTier ?? null,
-    chineseTitle: cfg.modules?.enhance?.chineseTitle ?? null
+    chineseTitle: cfg.modules?.enhance?.chineseTitle ?? null,
+    disableWorkReminder: cfg.modules?.enhance?.disableWorkReminder ?? null,
+    compactAttachmentGuard: cfg.modules?.enhance?.compactAttachmentGuard ?? null
   };
 
   let state = 'healthy';
@@ -446,7 +448,12 @@ async function recoverHostInstallation(options = {}) {
 
   let enhanceRecovery = { attempted: false, skipped: true, reason: 'no_saved_enhance_intent' };
   const intent = inspected.savedEnhanceIntent || {};
-  const hasEnhanceIntent = Boolean(intent.promptTier || intent.chineseTitle);
+  const hasEnhanceIntent = Boolean(
+    intent.promptTier ||
+    intent.chineseTitle ||
+    intent.disableWorkReminder ||
+    intent.compactAttachmentGuard
+  );
   const canRecoverEnhance = options.recoverEnhance !== false
     && hasEnhanceIntent
     && (Array.isArray(options.enhanceTargets) || !isIsolatedTestPath(inspected.stateDir));
@@ -466,7 +473,9 @@ async function recoverHostInstallation(options = {}) {
         const applied = await applyEnhancePatchAsync(
           {
             ...(intent.promptTier ? { promptTier: intent.promptTier } : {}),
-            ...(intent.chineseTitle ? { chineseTitle: intent.chineseTitle } : {})
+            ...(intent.chineseTitle ? { chineseTitle: intent.chineseTitle } : {}),
+            ...(intent.disableWorkReminder ? { disableWorkReminder: intent.disableWorkReminder } : {}),
+            ...(intent.compactAttachmentGuard ? { compactAttachmentGuard: intent.compactAttachmentGuard } : {})
           },
           enhanceOpts
         );

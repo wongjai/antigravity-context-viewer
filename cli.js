@@ -800,6 +800,10 @@ async function queryLiveWindow(options = {}) {
         return {
           active: Boolean(window.__AGContextMeter),
           version: window.__AGContextMeter?.version || null,
+          clientI18nLanguage: (window.__AGY_I18N_CONFIG__ && window.__AGY_I18N_CONFIG__.enabled)
+            ? (window.__AGY_I18N_CONFIG__.language || 'zh-CN')
+            : null,
+          clientI18nBrandTitle: window.__AGY_I18N_CONFIG__?.brandTitle || 'english',
           hasIpcBridge: Boolean(window.contextMeterAPI?.scan && window.contextMeterAPI?.saveSettings && window.contextMeterAPI?.launchCli && window.contextMeterAPI?.getContextUnlockStatus),
           hasQuotaIpcBridge: Boolean(window.contextMeterAPI?.getQuota),
           hasAccountsIpcBridge: Boolean(window.contextMeterAPI?.getAccountsOverview && window.contextMeterAPI?.accountsAction),
@@ -1007,6 +1011,7 @@ async function ensureLiveBridgeIfNeeded(liveSnapshot = null, options = {}) {
     ...process.env,
     ...(options.stateDir ? { AG_METER_STATE_DIR: stateDir } : {}),
     ...(options.appDataDir ? { APPDATA: options.appDataDir } : {}),
+    ...(options.liveI18nCapable !== false ? { AG_LIVE_I18N: '1' } : {}),
     AG_LIVE_STAMP_PATH: stagingStamp,
     ...(expectedOrigins.length ? { AG_LIVE_ORIGINS: JSON.stringify(expectedOrigins) } : {})
   };
@@ -1507,11 +1512,13 @@ async function runWatchDaemon(options = {}) {
       consecutiveMisses = 0;
 
       let meterEnabled = true;
+      let desiredChineseCfg = null;
       try {
         const cfg = loadModulesConfig({ stateDir });
         if (cfg?.modules?.meter?.enabled === false) {
           meterEnabled = false;
         }
+        desiredChineseCfg = cfg?.modules?.chinese || null;
       } catch {}
 
       if (!meterEnabled) {
@@ -1541,17 +1548,26 @@ async function runWatchDaemon(options = {}) {
           (!live.hasIpcBridge || live.ipcBackendVersion !== expectedVersion) &&
           (!coveredByLiveSession || !live.liveBridgeAttached || live.liveBridgeAttached.version !== expectedVersion)
         );
+        const desiredZhActive = Boolean(desiredChineseCfg?.enabled && desiredChineseCfg?.language && desiredChineseCfg.language !== 'en');
+        const desiredZhLang = desiredZhActive ? String(desiredChineseCfg.language) : null;
+        const needsClientI18n = Boolean(
+          desiredZhActive &&
+          live.clientI18nLanguage !== undefined &&
+          live.clientI18nLanguage !== desiredZhLang
+        );
         const needsInject = Boolean(
           !live.active ||
           live.version !== expectedVersion ||
           (live.effectiveBackendVersion && live.effectiveBackendVersion !== expectedVersion) ||
-          needsBridge
+          needsBridge ||
+          needsClientI18n
         );
 
         if (needsBridge || needsInject) {
           const bridgePrep = await ensureBridgeFn(live);
           const report = await hotInjectFn({
             source: 'cli-watch',
+            injectClientI18n: desiredZhActive || (desiredChineseCfg?.brandTitle && desiredChineseCfg.brandTitle !== 'english'),
             liveInfo: bridgePrep?.liveInfo || null,
             liveVerified: Boolean(bridgePrep?.ready && bridgePrep?.liveInfo),
             preferLiveHost: Boolean(bridgePrep?.ready && bridgePrep?.backendSource === 'live-host'),
@@ -1912,6 +1928,7 @@ async function runLiveCommand(cdpOptions = {}, customPath = null) {
 const CLI_VALUE_FLAGS = new Set([
   '--path', '--backup', '--port', '--proxy-url', '--bypass', '--out', '--name',
   '--mode', '--limit', '--tier', '--title', '--context', '--brand', '--lang',
+  '--disable-work-reminder', '--compact-attachment-guard',
   '--account', '-a', '--model', '--session', '--cwd', '--interval', '--cli-path',
   '--ag-dir', '--cli-dir', '--state-dir'
 ]);
@@ -1956,12 +1973,12 @@ function printUsage() {
                                             配置 CLI 按模型自定义上下文偏好
   node cli.js context-status [--model <id>] [--json]
                                             查看 CLI 按模型上下文偏好与二进制门禁状态
-  node cli.js watch [--port <port>] [--relaunch] [--no-launch]  免改盘后台守护模式（未启动则自动拉起，关闭后自动退出）
+  node cli.js watch [--port <port>] [--lang zh-HK|zh-CN|en] [--relaunch] [--no-launch]  免改盘后台守护模式（未启动则自动拉起，关闭后自动退出）
   node cli.js stop-watch                    停止正在运行的 watch 守护进程与本地桥接服务
   node cli.js autostart-status              查看登录自启状态 · macOS LaunchAgent 与 Windows Run 键
   node cli.js autostart:enable [--port <port>]   写入登录自启项，登录后自动执行 watch 免改盘挂载
   node cli.js autostart:disable             移除登录自启项 · 不影响当前正在运行的 watch
-  node cli.js live [--port <port>] [--relaunch] [--no-launch]   免改盘 CDP 热挂载（未开启调试端口时支持自动拉起/重开）
+  node cli.js live [--port <port>] [--lang zh-HK|zh-CN|en] [--relaunch] [--no-launch]   免改盘 CDP 热挂载（未开启调试端口时支持自动拉起/重开）
   node cli.js update [--check-only] [--beta] [--json]          检查或下载免改盘更新，供 live / watch 加载
   node cli.js install [--path <app.asar>] [--force-mac-asar]    一键持久化安装并热注入当前运行窗口
   node cli.js recover [--path <app.asar>] [--check-only] [--json]  检测并在宿主更新覆盖后自动备份恢复插件配置
@@ -1974,7 +1991,7 @@ function printUsage() {
   node cli.js unlock [--cli] --mode <default|fixed|dynamic> [--limit N]  调整上下文长度上限
   node cli.js unlock-restore [--cli] [--path <bin>] 恢复官方原版二进制
   node cli.js enhance-status                检查系统提示词精简与中文标题内核状态
-  node cli.js enhance [--tier 0-4] [--title on|off] [--context default|512k|900k|dynamic] [--lang zh-CN|en] [--brand english|hidden|translated]
+  node cli.js enhance [--tier 0-4] [--title on|off] [--context default|512k|900k|dynamic] [--disable-work-reminder on|off] [--compact-attachment-guard on|off] [--lang zh-HK|zh-CN|en] [--brand english|hidden|translated]
   node cli.js enhance-restore               一键还原系统提示词、英文标题与默认上下文
   node cli.js rehydrate-status              检查「改善 AGY 有损压缩」与 Python 3.10+ 状态
   node cli.js rehydrate:enable              开启「改善 AGY 有损压缩」(写入 hooks.json)
@@ -2231,12 +2248,35 @@ async function main() {
     else if (result.hasUpdate) console.log(`发现可用版本 v${result.latestVersion}`);
     else console.log(`已是最新版本 v${result.installedVersion}`);
   } else if (cmd === 'live') {
+    const langIdx = args.indexOf('--lang');
+    const langVal = langIdx >= 0 ? args[langIdx + 1] : null;
+    if (langVal) {
+      const { loadModulesConfig, saveModulesConfig, normalizeClientLanguage, isChineseClientLanguage } = require('./modules-config');
+      const cfg = loadModulesConfig();
+      const nl = normalizeClientLanguage(langVal, true);
+      cfg.modules.chinese.language = nl;
+      cfg.modules.chinese.enabled = isChineseClientLanguage(nl);
+      cfg.modules.chinese.lastUpdated = new Date().toISOString();
+      saveModulesConfig(cfg);
+    }
     await cmdLive(customPath, cdpOptions, {
       relaunch: isRelaunch,
       autoRecover: getStagedLiveRuntime()?.dir !== __dirname,
       autoLaunch: !isNoLaunch
     });
   } else if (cmd === 'watch') {
+    const langIdx = args.indexOf('--lang');
+    const langVal = langIdx >= 0 ? args[langIdx + 1] : null;
+    if (langVal) {
+      const { loadModulesConfig, saveModulesConfig, normalizeClientLanguage, isChineseClientLanguage } = require('./modules-config');
+      const cfg = loadModulesConfig();
+      const nl = normalizeClientLanguage(langVal, true);
+      cfg.modules.chinese.language = nl;
+      cfg.modules.chinese.enabled = isChineseClientLanguage(nl);
+      cfg.modules.chinese.lastUpdated = new Date().toISOString();
+      saveModulesConfig(cfg);
+      console.log(`🌐 [Watch] 已预设客户端界面语言: ${nl} (enabled=${cfg.modules.chinese.enabled})`);
+    }
     console.log('👀 [Antigravity 对话上下文查看器] 免改盘守护模式启动中（不修改 app.asar，保留官方原始签名）...');
     const res = await runWatchDaemon({
       ...cdpOptions,
@@ -2406,13 +2446,16 @@ async function main() {
     const limitVal = getFlag('--limit');
     const brandVal = getFlag('--brand');
     const langVal = getFlag('--lang');
+    const disableWorkReminderVal = getFlag('--disable-work-reminder');
+    const compactAttachmentGuardVal = getFlag('--compact-attachment-guard');
     if (brandVal || langVal) {
       const { loadModulesConfig, saveModulesConfig, normalizeBrandTitle, normalizeClientLanguage } = require('./modules-config');
       const cfg = loadModulesConfig();
       if (langVal) {
+        const { isChineseClientLanguage } = require('./modules-config');
         const nl = normalizeClientLanguage(langVal, cfg.modules.chinese.enabled);
         cfg.modules.chinese.language = nl;
-        cfg.modules.chinese.enabled = nl === 'zh-CN';
+        cfg.modules.chinese.enabled = isChineseClientLanguage(nl);
       }
       if (brandVal) {
         cfg.modules.chinese.brandTitle = normalizeBrandTitle(brandVal);
@@ -2421,10 +2464,18 @@ async function main() {
       saveModulesConfig(cfg);
       console.log(`✅ 已更新界面语言/品牌配置: language=${cfg.modules.chinese.language}, brandTitle=${cfg.modules.chinese.brandTitle}（重启客户端后生效）`);
     }
-    if (tierVal !== undefined || titleVal !== undefined || ctxVal !== undefined) {
+    if (
+      tierVal !== undefined ||
+      titleVal !== undefined ||
+      ctxVal !== undefined ||
+      disableWorkReminderVal !== undefined ||
+      compactAttachmentGuardVal !== undefined
+    ) {
       const res = applyEnhancePatch({
         promptTier: tierVal,
         chineseTitle: titleVal,
+        disableWorkReminder: disableWorkReminderVal,
+        compactAttachmentGuard: compactAttachmentGuardVal,
         contextMode: ctxVal,
         contextLimitTokens: limitVal ? Number(limitVal) : undefined
       });
@@ -2497,15 +2548,18 @@ async function main() {
       console.log(`   - 迁移来源: ${cfg.modules.proxy.migratedFrom}`);
     }
   } else if (cmd === 'chinese:enable' || cmd === 'chinese:disable') {
-    const { loadModulesConfig, saveModulesConfig } = require('./modules-config');
+    const { loadModulesConfig, saveModulesConfig, normalizeClientLanguage, isChineseClientLanguage } = require('./modules-config');
     const cfg = loadModulesConfig();
     const enable = cmd === 'chinese:enable';
-    cfg.modules.chinese.enabled = enable;
-    cfg.modules.chinese.language = enable ? 'zh-CN' : 'en';
+    const langIdx = args.indexOf('--lang');
+    const langVal = langIdx >= 0 ? args[langIdx + 1] : null;
+    const nextLang = enable ? (langVal ? normalizeClientLanguage(langVal, true) : 'zh-CN') : 'en';
+    cfg.modules.chinese.language = nextLang;
+    cfg.modules.chinese.enabled = enable && isChineseClientLanguage(nextLang);
     cfg.modules.chinese.lastUpdated = new Date().toISOString();
     saveModulesConfig(cfg);
-    await install({ path: customPath, modules: { chinese: { enabled: enable, language: cfg.modules.chinese.language } } });
-    console.log(`✅ 客户端界面汉化模块已${enable ? '开启' : '关闭'}并完成 ASAR 注入同步！`);
+    await install({ path: customPath, modules: { chinese: { enabled: cfg.modules.chinese.enabled, language: cfg.modules.chinese.language } } });
+    console.log(`✅ 客户端界面汉化模块已${enable ? `开启 (${cfg.modules.chinese.language})` : '关闭'}并完成 ASAR 注入同步！`);
   } else if (cmd === 'proxy:enable' || cmd === 'proxy:disable') {
     const { loadModulesConfig, saveModulesConfig } = require('./modules-config');
     const cfg = loadModulesConfig();

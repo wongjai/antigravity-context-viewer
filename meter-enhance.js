@@ -198,6 +198,54 @@ const CHINESE_TITLE_META = {
   unsupported: { mode: 'unsupported', enabled: false, label: '当前内核无标题特征', shortLabel: '未匹配' }
 };
 
+// 屏蔽周期性效率提醒补丁：将 core/prehooks/prehooks.reminderGap 入口改写为直接返回 0，
+// 使 newWorkEfficientlyReminderHook.func1 走原生空分支跳过 mid-session <SYSTEM_MESSAGE> 注入。
+const WORK_REMINDER_SYMBOL = 'prehooks.reminderGap';
+const WORK_REMINDER_PATCH_ARM64 = Buffer.from([0xe0, 0x03, 0x1f, 0xaa, 0xc0, 0x03, 0x5f, 0xd6]); // mov x0, xzr; ret (LE)
+const WORK_REMINDER_PATCH_X64 = Buffer.from([0x31, 0xc0, 0xc3]); // xor eax, eax; ret
+
+const WORK_REMINDER_META = {
+  disabled: { mode: 'disabled', enabled: true, label: '已屏蔽周期性效率提醒', shortLabel: '已屏蔽提醒' },
+  stock: { mode: 'stock', enabled: false, label: '官方默认（保留提醒）', shortLabel: '默认提醒' },
+  unsupported: { mode: 'unsupported', enabled: false, label: '当前内核无提醒钩子特征', shortLabel: '未匹配' }
+};
+
+// 压缩检查点历史附件防重做补丁：等长替换 FormatCheckpointUserRequests / formatCapturedEntries 中的附件标签，
+// 严格保留 %s 占位符与 20B ASCII 长度，避免恢复后模型把旧截图误当成当前最新用户输入。
+const COMPACT_ATTACHMENT_RULES = [
+  {
+    id: 'checkpoint_attachment_item',
+    name: '压缩检查点历史附件标签 (Checkpoint Attachment)',
+    oldText: '  - [Attachment: %s]',
+    newText: '  - (past media: %s)'
+  }
+];
+
+for (const rule of COMPACT_ATTACHMENT_RULES) {
+  const oldLen = Buffer.byteLength(rule.oldText, 'ascii');
+  const newLen = Buffer.byteLength(rule.newText, 'ascii');
+  if (oldLen !== newLen || !rule.oldText.includes('%s') || !rule.newText.includes('%s')) {
+    throw new Error(`压缩附件标签补丁内部等长/占位符校验失败 [${rule.id}]: ${oldLen} != ${newLen}`);
+  }
+}
+
+const COMPACT_ATTACHMENT_META = {
+  guarded: { mode: 'guarded', enabled: true, label: '已标注为历史媒体参考', shortLabel: '附件防重做' },
+  stock: { mode: 'stock', enabled: false, label: '官方默认（原始附件标签）', shortLabel: '默认标签' },
+  unsupported: { mode: 'unsupported', enabled: false, label: '当前内核无压缩附件特征', shortLabel: '未匹配' }
+};
+
+function normalizeBooleanPatchMode(input) {
+  if (input === null || input === undefined || input === '') return null;
+  if (typeof input === 'boolean') return input;
+  const s = String(input).trim().toLowerCase();
+  if (s === 'true' || s === '1' || s === 'on' || s === 'enable' || s === 'enabled') return true;
+  if (s === 'false' || s === '0' || s === 'off' || s === 'disable' || s === 'disabled' || s === 'stock' || s === 'restore' || s === 'reset') {
+    return false;
+  }
+  return undefined;
+}
+
 function normalizePromptTier(input) {
   if (input === null || input === undefined || input === '') return null;
   const s = String(input).trim().toLowerCase();
@@ -744,64 +792,64 @@ function findInRanges(buf, needleBuf, ranges) {
   return -1;
 }
 
-function inspectChineseTitleRules(buf) {
+function scanEqualLengthRules(buf, rules, positiveKey, negativeKey) {
   const ranges = getPeDataSearchRanges(buf);
   const fullFallback = ranges.length === 1 && ranges[0].start === 0 && ranges[0].end === buf.length;
   const details = [];
-  let enCount = 0;
-  let zhCount = 0;
+  let negativeCount = 0;
+  let positiveCount = 0;
 
   const scan = (scanRanges) => {
     details.length = 0;
-    enCount = 0;
-    zhCount = 0;
-    for (const rule of CHINESE_TITLE_RULES) {
+    negativeCount = 0;
+    positiveCount = 0;
+    for (const rule of rules) {
       const oldBuf = Buffer.from(rule.oldText, 'ascii');
       const newBuf = Buffer.from(rule.newText, 'ascii');
       const newOff = findInRanges(buf, newBuf, scanRanges);
       const oldOff = newOff === -1 ? findInRanges(buf, oldBuf, scanRanges) : -1;
 
       if (newOff !== -1) {
-        zhCount++;
-        details.push({ id: rule.id, name: rule.name, state: 'zh', offset: newOff });
+        positiveCount++;
+        details.push({ id: rule.id, name: rule.name, state: positiveKey, offset: newOff });
       } else if (oldOff !== -1) {
-        enCount++;
-        details.push({ id: rule.id, name: rule.name, state: 'en', offset: oldOff });
+        negativeCount++;
+        details.push({ id: rule.id, name: rule.name, state: negativeKey, offset: oldOff });
       }
     }
   };
 
   scan(ranges);
-  if (!fullFallback && zhCount + enCount === 0) {
+  if (!fullFallback && positiveCount + negativeCount === 0) {
     scan([{ start: 0, end: buf.length }]);
   }
 
   let mode = 'unsupported';
-  if (zhCount > 0 && enCount === 0) mode = 'zh';
-  else if (zhCount > 0 && enCount > 0) mode = 'mixed';
-  else if (enCount > 0) mode = 'en';
+  if (positiveCount > 0 && negativeCount === 0) mode = positiveKey;
+  else if (positiveCount > 0 && negativeCount > 0) mode = 'mixed';
+  else if (negativeCount > 0) mode = negativeKey;
 
   return {
     mode,
-    enabled: mode === 'zh',
-    matchedCount: zhCount + enCount,
-    zhCount,
-    enCount,
+    enabled: mode === positiveKey,
+    matchedCount: positiveCount + negativeCount,
+    positiveCount,
+    negativeCount,
     details
   };
 }
 
-function applyChineseTitlePatchToBuffer(buf, enableZh, dirtyRanges = null) {
+function applyEqualLengthRulesToBuffer(buf, rules, enablePositive, dirtyRanges = null) {
   const ranges = getPeDataSearchRanges(buf);
   const fullFallback = ranges.length === 1 && ranges[0].start === 0 && ranges[0].end === buf.length;
 
   const applyOnRanges = (scanRanges) => {
     const matched = [];
-    for (const rule of CHINESE_TITLE_RULES) {
+    for (const rule of rules) {
       const oldBuf = Buffer.from(rule.oldText, 'ascii');
       const newBuf = Buffer.from(rule.newText, 'ascii');
-      const src = enableZh ? oldBuf : newBuf;
-      const dst = enableZh ? newBuf : oldBuf;
+      const src = enablePositive ? oldBuf : newBuf;
+      const dst = enablePositive ? newBuf : oldBuf;
 
       for (const r of scanRanges) {
         let pos = r.start;
@@ -812,7 +860,7 @@ function applyChineseTitlePatchToBuffer(buf, enableZh, dirtyRanges = null) {
           if (Array.isArray(dirtyRanges)) {
             dirtyRanges.push({ start: idx, length: dst.length });
           }
-          matched.push({ id: rule.id, offset: idx, enabled: Boolean(enableZh) });
+          matched.push({ id: rule.id, offset: idx, enabled: Boolean(enablePositive) });
           pos = idx + dst.length;
         }
       }
@@ -820,7 +868,7 @@ function applyChineseTitlePatchToBuffer(buf, enableZh, dirtyRanges = null) {
       if (!matched.some((m) => m.id === rule.id)) {
         const dstIdx = findInRanges(buf, dst, scanRanges);
         if (dstIdx !== -1) {
-          matched.push({ id: rule.id, offset: dstIdx, enabled: Boolean(enableZh) });
+          matched.push({ id: rule.id, offset: dstIdx, enabled: Boolean(enablePositive) });
         }
       }
     }
@@ -832,6 +880,161 @@ function applyChineseTitlePatchToBuffer(buf, enableZh, dirtyRanges = null) {
     matched = applyOnRanges([{ start: 0, end: buf.length }]);
   }
   return matched;
+}
+
+function inspectChineseTitleRules(buf) {
+  const scanned = scanEqualLengthRules(buf, CHINESE_TITLE_RULES, 'zh', 'en');
+  return {
+    mode: scanned.mode,
+    enabled: scanned.enabled,
+    matchedCount: scanned.matchedCount,
+    zhCount: scanned.positiveCount,
+    enCount: scanned.negativeCount,
+    details: scanned.details
+  };
+}
+
+function applyChineseTitlePatchToBuffer(buf, enableZh, dirtyRanges = null) {
+  return applyEqualLengthRulesToBuffer(buf, CHINESE_TITLE_RULES, enableZh, dirtyRanges);
+}
+
+function inspectCompactAttachmentRules(buf) {
+  const scanned = scanEqualLengthRules(buf, COMPACT_ATTACHMENT_RULES, 'guarded', 'stock');
+  return {
+    mode: scanned.mode,
+    enabled: scanned.enabled,
+    matchedCount: scanned.matchedCount,
+    guardedCount: scanned.positiveCount,
+    stockCount: scanned.negativeCount,
+    details: scanned.details
+  };
+}
+
+function applyCompactAttachmentPatchToBuffer(buf, enableGuard, dirtyRanges = null) {
+  return applyEqualLengthRulesToBuffer(buf, COMPACT_ATTACHMENT_RULES, enableGuard, dirtyRanges);
+}
+
+function locateWorkReminderSite(buf) {
+  try {
+    const textInfo = contextUnlock.findTextSection(buf);
+    const arch = textInfo?.arch;
+    const patchBuf = arch === 'arm64'
+      ? WORK_REMINDER_PATCH_ARM64
+      : (arch === 'x86-64' ? WORK_REMINDER_PATCH_X64 : null);
+    if (!patchBuf) return null;
+
+    const { base, nfunc } = contextUnlock.findPclntab(buf);
+    const fnstart = base + Number(buf.readBigUInt64LE(base + 32));
+    const pcln = base + Number(buf.readBigUInt64LE(base + 64));
+
+    let bestFn = null;
+    for (let i = 0; i < nfunc; i++) {
+      const off = pcln + i * 8;
+      if (off + 16 > buf.length) break;
+      const entryoff = buf.readUInt32LE(off);
+      const funcoff = buf.readUInt32LE(off + 4);
+      const nextEntry = buf.readUInt32LE(off + 8);
+
+      const rec = pcln + funcoff;
+      if (rec + 8 > buf.length) continue;
+      const nameoff = buf.readInt32LE(rec + 4);
+      const s = fnstart + nameoff;
+      const end = buf.indexOf(0, s);
+      if (end < 0 || end - s > 500) continue;
+
+      const fullName = buf.subarray(s, end).toString('ascii');
+      if (fullName.endsWith('core/prehooks/prehooks.reminderGap') || fullName.split('/').pop() === WORK_REMINDER_SYMBOL) {
+        const candidate = {
+          entryoff,
+          size: Math.max(0, nextEntry - entryoff),
+          fullName
+        };
+        if (fullName.endsWith('core/prehooks/prehooks.reminderGap')) {
+          bestFn = candidate;
+          break;
+        }
+        if (!bestFn) bestFn = candidate;
+      }
+    }
+
+    if (!bestFn) return null;
+    const fileOff = textInfo.textOff + bestFn.entryoff;
+    if (!Number.isInteger(fileOff) || fileOff < 0 || fileOff + patchBuf.length > buf.length) {
+      return null;
+    }
+    return {
+      arch,
+      fileOff,
+      patchBuf,
+      funcSize: bestFn.size,
+      fullName: bestFn.fullName
+    };
+  } catch {
+    return null;
+  }
+}
+
+function inspectWorkReminderPatch(buf) {
+  const site = locateWorkReminderSite(buf);
+  if (!site) {
+    return { mode: 'unsupported', supported: false, enabled: false, arch: null, offset: null, length: 0, fullName: null };
+  }
+  const patched = buf.subarray(site.fileOff, site.fileOff + site.patchBuf.length).equals(site.patchBuf);
+  return {
+    mode: patched ? 'disabled' : 'stock',
+    supported: true,
+    enabled: patched,
+    arch: site.arch,
+    offset: site.fileOff,
+    length: site.patchBuf.length,
+    fullName: site.fullName
+  };
+}
+
+function applyWorkReminderPatchToBuffer(buf, bakBuf, disableReminder, dirtyRanges = null) {
+  const site = locateWorkReminderSite(buf);
+  if (!site) {
+    return { supported: false, changed: false, mode: 'unsupported', offset: null, length: 0 };
+  }
+  const curSlice = buf.subarray(site.fileOff, site.fileOff + site.patchBuf.length);
+  if (disableReminder) {
+    const alreadyEqual = curSlice.equals(site.patchBuf);
+    if (!alreadyEqual) {
+      site.patchBuf.copy(buf, site.fileOff);
+      if (Array.isArray(dirtyRanges)) {
+        dirtyRanges.push({ start: site.fileOff, length: site.patchBuf.length });
+      }
+    }
+    return {
+      supported: true,
+      changed: !alreadyEqual,
+      mode: 'disabled',
+      offset: site.fileOff,
+      length: site.patchBuf.length
+    };
+  }
+
+  if (!Buffer.isBuffer(bakBuf) || site.fileOff + site.patchBuf.length > bakBuf.length) {
+    throw new Error('缺少有效的原版备份，无法还原效率提醒钩子原始指令，请先重新安装官方客户端');
+  }
+  const bakSlice = bakBuf.subarray(site.fileOff, site.fileOff + site.patchBuf.length);
+  if (bakSlice.equals(site.patchBuf) && curSlice.equals(site.patchBuf)) {
+    throw new Error('当前备份中已包含效率提醒屏蔽补丁，缺少官方原版指令，请先重新安装官方客户端');
+  }
+  const changed = !curSlice.equals(bakSlice);
+  if (changed) {
+    bakSlice.copy(buf, site.fileOff);
+    if (Array.isArray(dirtyRanges)) {
+      dirtyRanges.push({ start: site.fileOff, length: site.patchBuf.length });
+    }
+  }
+  return {
+    supported: true,
+    changed,
+    mode: 'stock',
+    offset: site.fileOff,
+    length: site.patchBuf.length
+  };
 }
 
 // ============================================================================
@@ -1406,12 +1609,16 @@ function readSavedEnhancePreference(options = {}) {
     if (!enh || typeof enh !== 'object') return null;
     const promptTier = [0, 1, 2, 3, 4].includes(enh.promptTier) ? enh.promptTier : null;
     const chineseTitle = typeof enh.chineseTitle === 'boolean' ? enh.chineseTitle : null;
-    if (promptTier === null && chineseTitle === null && !enh.lastAppliedAt) {
+    const disableWorkReminder = typeof enh.disableWorkReminder === 'boolean' ? enh.disableWorkReminder : null;
+    const compactAttachmentGuard = typeof enh.compactAttachmentGuard === 'boolean' ? enh.compactAttachmentGuard : null;
+    if (promptTier === null && chineseTitle === null && disableWorkReminder === null && compactAttachmentGuard === null && !enh.lastAppliedAt) {
       return null;
     }
     return {
       promptTier,
       chineseTitle,
+      disableWorkReminder,
+      compactAttachmentGuard,
       lastAppliedAt: enh.lastAppliedAt || null,
       targetBuilds: Object.assign({}, enh.targetBuilds || {})
     };
@@ -1431,6 +1638,12 @@ function saveSavedEnhancePreference(pref, options = {}) {
     cfg.modules.enhance = {
       promptTier: [0, 1, 2, 3, 4].includes(pref.promptTier) ? pref.promptTier : (prev.promptTier ?? null),
       chineseTitle: typeof pref.chineseTitle === 'boolean' ? pref.chineseTitle : (typeof prev.chineseTitle === 'boolean' ? prev.chineseTitle : null),
+      disableWorkReminder: typeof pref.disableWorkReminder === 'boolean'
+        ? pref.disableWorkReminder
+        : (typeof prev.disableWorkReminder === 'boolean' ? prev.disableWorkReminder : false),
+      compactAttachmentGuard: typeof pref.compactAttachmentGuard === 'boolean'
+        ? pref.compactAttachmentGuard
+        : (typeof prev.compactAttachmentGuard === 'boolean' ? prev.compactAttachmentGuard : false),
       lastAppliedAt: pref.lastAppliedAt || new Date().toISOString(),
       targetBuilds: mergedBuilds
     };
@@ -1445,6 +1658,8 @@ function buildInspectedResultFromBuffer(target, buf, st, bakExists, statSig, unl
   const templates = parsePeEmbedTemplates(buf);
   const promptTier = detectPromptTier(templates, buf);
   const titleInfo = inspectChineseTitleRules(buf);
+  const workReminderInfo = inspectWorkReminderPatch(buf);
+  const compactAttachmentInfo = inspectCompactAttachmentRules(buf);
   const peSummary = parsePeSectionSummary(buf);
 
   let totalCapacityBytes = 0;
@@ -1469,6 +1684,14 @@ function buildInspectedResultFromBuffer(target, buf, st, bakExists, statSig, unl
     chineseTitleEnabled: titleInfo.mode === 'zh',
     chineseTitleLabel: CHINESE_TITLE_META[titleInfo.mode]?.label || CHINESE_TITLE_META.en.label,
     chineseTitleMatched: titleInfo.matchedCount,
+    workReminderMode: workReminderInfo.mode,
+    disableWorkReminderEnabled: workReminderInfo.mode === 'disabled',
+    workReminderLabel: WORK_REMINDER_META[workReminderInfo.mode]?.label || WORK_REMINDER_META.unsupported.label,
+    workReminderOffset: workReminderInfo.offset,
+    compactAttachmentMode: compactAttachmentInfo.mode,
+    compactAttachmentGuardEnabled: compactAttachmentInfo.mode === 'guarded',
+    compactAttachmentLabel: COMPACT_ATTACHMENT_META[compactAttachmentInfo.mode]?.label || COMPACT_ATTACHMENT_META.unsupported.label,
+    compactAttachmentMatched: compactAttachmentInfo.matchedCount,
     contextUnlock: unlockSummary || null,
     totalCapacityBytes,
     activeSlotBytes,
@@ -1496,6 +1719,13 @@ function makeMissingBinaryResult(target, bakExists) {
     chineseTitleMode: 'unsupported',
     chineseTitleEnabled: false,
     chineseTitleLabel: CHINESE_TITLE_META.unsupported.label,
+    workReminderMode: 'unsupported',
+    disableWorkReminderEnabled: false,
+    workReminderLabel: WORK_REMINDER_META.unsupported.label,
+    compactAttachmentMode: 'unsupported',
+    compactAttachmentGuardEnabled: false,
+    compactAttachmentLabel: COMPACT_ATTACHMENT_META.unsupported.label,
+    compactAttachmentMatched: 0,
     contextUnlock: null,
     totalCapacityBytes: 0,
     activeSlotBytes: 0,
@@ -1519,6 +1749,13 @@ function makeErrorBinaryResult(target, bakExists, err) {
     chineseTitleMode: 'unsupported',
     chineseTitleEnabled: false,
     chineseTitleLabel: '解析失败',
+    workReminderMode: 'unsupported',
+    disableWorkReminderEnabled: false,
+    workReminderLabel: '解析失败',
+    compactAttachmentMode: 'unsupported',
+    compactAttachmentGuardEnabled: false,
+    compactAttachmentLabel: '解析失败',
+    compactAttachmentMatched: 0,
     contextUnlock: null,
     totalCapacityBytes: 0,
     activeSlotBytes: 0,
@@ -1652,11 +1889,18 @@ function finalizeEnhanceStatus(platform, arch, binaries, procInfo, options = {})
   const promptTier = primary ? primary.promptTier : 0;
   const chineseTitleMode = primary ? (primary.chineseTitleMode || 'en') : 'en';
   const chineseTitleMeta = CHINESE_TITLE_META[chineseTitleMode] || CHINESE_TITLE_META.en;
+  const workReminderMode = primary ? (primary.workReminderMode || 'unsupported') : 'unsupported';
+  const workReminderMeta = WORK_REMINDER_META[workReminderMode] || WORK_REMINDER_META.unsupported;
+  const compactAttachmentMode = primary ? (primary.compactAttachmentMode || 'unsupported') : 'unsupported';
+  const compactAttachmentMeta = COMPACT_ATTACHMENT_META[compactAttachmentMode] || COMPACT_ATTACHMENT_META.unsupported;
   const extCfg = contextUnlock.readExternalContextConfig(options);
   const savedConfig = readSavedEnhancePreference(options);
 
   const targetsConsistent = existing.length <= 1 || existing.every(
-    (b) => b.promptTier === promptTier && b.chineseTitleMode === chineseTitleMode
+    (b) => b.promptTier === promptTier &&
+      b.chineseTitleMode === chineseTitleMode &&
+      (b.workReminderMode || 'unsupported') === workReminderMode &&
+      (b.compactAttachmentMode || 'unsupported') === compactAttachmentMode
   );
 
   // 分析磁盘状态、保存配置、PE 构建升级与进程启动时间的关系
@@ -1680,20 +1924,32 @@ function finalizeEnhanceStatus(platform, arch, binaries, procInfo, options = {})
   if (savedConfig) {
     const tierOk = savedConfig.promptTier === null || savedConfig.promptTier === promptTier;
     const titleOk = savedConfig.chineseTitle === null || savedConfig.chineseTitle === (chineseTitleMode === 'zh');
-    matchesSaved = tierOk && titleOk && targetsConsistent && failedTargets.length === 0;
+    const workReminderOk = savedConfig.disableWorkReminder === null ||
+      workReminderMode === 'unsupported' ||
+      savedConfig.disableWorkReminder === (workReminderMode === 'disabled');
+    const compactAttachmentOk = savedConfig.compactAttachmentGuard === null ||
+      compactAttachmentMode === 'unsupported' ||
+      savedConfig.compactAttachmentGuard === (compactAttachmentMode === 'guarded');
+    matchesSaved = tierOk && titleOk && workReminderOk && compactAttachmentOk && targetsConsistent && failedTargets.length === 0;
   }
 
+  const hasAnyDiskPatch = Boolean(
+    promptTier > 0 ||
+    chineseTitleMode === 'zh' ||
+    workReminderMode === 'disabled' ||
+    compactAttachmentMode === 'guarded'
+  );
   const writeRefMs = Math.max(maxFileMtimeMs, Number.isFinite(appliedAtMs) ? appliedAtMs : 0);
   const pendingLsRestart = Boolean(
     languageServerRunning &&
     processStartTimeMs &&
     writeRefMs > 0 &&
-    (promptTier > 0 || chineseTitleMode === 'zh' || savedConfig) &&
+    (hasAnyDiskPatch || savedConfig) &&
     processStartTimeMs < writeRefMs - 500
   );
 
   let syncState = 'stock';
-  if (failedTargets.length > 0 || !targetsConsistent || chineseTitleMode === 'mixed') {
+  if (failedTargets.length > 0 || !targetsConsistent || chineseTitleMode === 'mixed' || compactAttachmentMode === 'mixed') {
     syncState = 'partial_mismatch';
   } else if (savedConfig && !matchesSaved) {
     syncState = clientUpdatedSinceSave ? 'client_updated_mismatch' : 'saved_disk_mismatch';
@@ -1703,7 +1959,7 @@ function finalizeEnhanceStatus(platform, arch, binaries, procInfo, options = {})
     syncState = (languageServerRunning && processStartTimeMs && processStartTimeMs >= writeRefMs - 500)
       ? 'runtime_confirmed'
       : 'applied_saved';
-  } else if (promptTier > 0 || chineseTitleMode === 'zh') {
+  } else if (hasAnyDiskPatch) {
     syncState = (languageServerRunning && processStartTimeMs && maxFileMtimeMs > 0 && processStartTimeMs >= maxFileMtimeMs - 500)
       ? 'runtime_confirmed'
       : 'disk_only_patched';
@@ -1729,6 +1985,14 @@ function finalizeEnhanceStatus(platform, arch, binaries, procInfo, options = {})
       chineseTitleEnabled: chineseTitleMode === 'zh',
       chineseTitleLabel: chineseTitleMeta.label,
       chineseTitleShortLabel: chineseTitleMeta.shortLabel,
+      workReminderMode,
+      disableWorkReminderEnabled: workReminderMode === 'disabled',
+      workReminderLabel: workReminderMeta.label,
+      workReminderShortLabel: workReminderMeta.shortLabel,
+      compactAttachmentMode,
+      compactAttachmentGuardEnabled: compactAttachmentMode === 'guarded',
+      compactAttachmentLabel: compactAttachmentMeta.label,
+      compactAttachmentShortLabel: compactAttachmentMeta.shortLabel,
       contextUnlock: primary?.contextUnlock || null,
       totalCapacityBytes: primary ? primary.totalCapacityBytes : 0,
       activeSlotBytes: primary ? primary.activeSlotBytes : 0,
@@ -1744,6 +2008,8 @@ function finalizeEnhanceStatus(platform, arch, binaries, procInfo, options = {})
       syncState,
       savedPromptTier: savedConfig ? savedConfig.promptTier : null,
       savedChineseTitle: savedConfig ? savedConfig.chineseTitle : null,
+      savedDisableWorkReminder: savedConfig ? savedConfig.disableWorkReminder : null,
+      savedCompactAttachmentGuard: savedConfig ? savedConfig.compactAttachmentGuard : null,
       lastAppliedAt: savedConfig ? savedConfig.lastAppliedAt : null
     }
   };
@@ -1844,11 +2110,28 @@ function validateEnhanceApplyInputs(payload = {}, options = {}) {
     return { ok: false, error: `无效的中文标题补丁参数: ${payload.chineseTitle}` };
   }
 
+  const disableWorkReminder = normalizeBooleanPatchMode(payload.disableWorkReminder);
+  if (disableWorkReminder === undefined) {
+    return { ok: false, error: `无效的效率提醒屏蔽补丁参数: ${payload.disableWorkReminder}` };
+  }
+
+  const compactAttachmentGuard = normalizeBooleanPatchMode(payload.compactAttachmentGuard);
+  if (compactAttachmentGuard === undefined) {
+    return { ok: false, error: `无效的压缩附件防重做补丁参数: ${payload.compactAttachmentGuard}` };
+  }
+
   // 若携带 contextMode 或 contextLimitTokens，统一通过 contextUnlock 引擎应用，绝不再维护第二套竞争上下文门禁
   const hasContextRequest = payload.contextMode !== undefined && payload.contextMode !== null && payload.contextMode !== '';
   const restartRequested = payload.restartLanguageServer === true;
-  if (promptTier === null && chineseTitle === null && !hasContextRequest && !restartRequested) {
-    return { ok: false, error: '未指定要应用的提示词档位、中文标题或上下文设置' };
+  if (
+    promptTier === null &&
+    chineseTitle === null &&
+    disableWorkReminder === null &&
+    compactAttachmentGuard === null &&
+    !hasContextRequest &&
+    !restartRequested
+  ) {
+    return { ok: false, error: '未指定要应用的提示词档位、中文标题、内核修复补丁或上下文设置' };
   }
 
   // 防止测试/隔离调用错传单数路径键或漏传 targets 时误落至本机真实安装目录
@@ -1896,6 +2179,8 @@ function validateEnhanceApplyInputs(payload = {}, options = {}) {
     arch,
     promptTier,
     chineseTitle,
+    disableWorkReminder,
+    compactAttachmentGuard,
     hasContextRequest,
     restartRequested,
     targets
@@ -1922,7 +2207,7 @@ function resolveEnhanceContextOpts(payload = {}) {
   throw new Error(`无效的上下文模式参数: ${payload.contextMode}`);
 }
 
-function patchSingleEnhanceBuffer(target, origDiskBuf, bakBuf, promptTier, chineseTitle, logs) {
+function patchSingleEnhanceBuffer(target, origDiskBuf, bakBuf, promptTier, chineseTitle, logs, extraOpts = {}) {
   const nextBuf = Buffer.from(origDiskBuf);
   const dirtyRanges = [];
   if (promptTier !== null) {
@@ -1945,16 +2230,58 @@ function patchSingleEnhanceBuffer(target, origDiskBuf, bakBuf, promptTier, chine
     }
   }
 
-  return { nextBuf, titleMatchedCount, dirtyRanges };
+  const disableWorkReminder = extraOpts.disableWorkReminder ?? null;
+  if (disableWorkReminder !== null) {
+    const wrRes = applyWorkReminderPatchToBuffer(nextBuf, bakBuf, disableWorkReminder, dirtyRanges);
+    if (wrRes.supported) {
+      logs.push(
+        `[效率提醒] ${target.label} -> ${disableWorkReminder ? '已屏蔽周期性效率提醒 (reminderGap -> 0)' : '官方默认（保留提醒）'} @ 0x${wrRes.offset.toString(16)}`
+      );
+    } else {
+      logs.push(`[效率提醒] ${target.label} 未检测到 ${WORK_REMINDER_SYMBOL} 符号（已跳过）`);
+    }
+  }
+
+  const compactAttachmentGuard = extraOpts.compactAttachmentGuard ?? null;
+  let compactAttachmentMatchedCount = null;
+  if (compactAttachmentGuard !== null) {
+    const caMatches = applyCompactAttachmentPatchToBuffer(nextBuf, compactAttachmentGuard, dirtyRanges);
+    compactAttachmentMatchedCount = caMatches.length;
+    if (caMatches.length > 0) {
+      logs.push(
+        `[压缩附件] ${target.label} -> ${compactAttachmentGuard ? '已标注为历史媒体参考' : '官方默认附件标签'} (处理 ${caMatches.length} 处)`
+      );
+    } else {
+      logs.push(`[压缩附件] ${target.label} 未包含压缩检查点附件标签（已跳过）`);
+    }
+  }
+
+  return { nextBuf, titleMatchedCount, compactAttachmentMatchedCount, dirtyRanges };
 }
 
-function recordEnhancePreferenceFromStatus(promptTier, chineseTitle, targetBuilds, status, options) {
-  if (promptTier === null && chineseTitle === null) return false;
+function recordEnhancePreferenceFromStatus(promptTier, chineseTitle, targetBuilds, status, options, extraPrefs = {}) {
+  const disableWorkReminder = extraPrefs.disableWorkReminder ?? null;
+  const compactAttachmentGuard = extraPrefs.compactAttachmentGuard ?? null;
+  if (promptTier === null && chineseTitle === null && disableWorkReminder === null && compactAttachmentGuard === null) {
+    return false;
+  }
   const effTier = promptTier !== null ? promptTier : status?.summary?.promptTier;
   const effTitle = chineseTitle !== null ? chineseTitle : status?.summary?.chineseTitleEnabled;
+  const effWorkReminder = disableWorkReminder !== null
+    ? disableWorkReminder
+    : (status?.summary?.workReminderMode && status.summary.workReminderMode !== 'unsupported'
+      ? Boolean(status.summary.disableWorkReminderEnabled)
+      : undefined);
+  const effCompactAttachment = compactAttachmentGuard !== null
+    ? compactAttachmentGuard
+    : (status?.summary?.compactAttachmentMode && status.summary.compactAttachmentMode !== 'unsupported'
+      ? Boolean(status.summary.compactAttachmentGuardEnabled)
+      : undefined);
   return saveSavedEnhancePreference({
     promptTier: effTier,
     chineseTitle: effTitle,
+    disableWorkReminder: effWorkReminder,
+    compactAttachmentGuard: effCompactAttachment,
     lastAppliedAt: new Date().toISOString(),
     targetBuilds
   }, options);
@@ -1967,7 +2294,20 @@ function applyEnhancePatch(payload = {}, options = {}) {
   const checked = validateEnhanceApplyInputs(payload, options);
   if (!checked.ok) return checked;
 
-  const { promptTier, chineseTitle, hasContextRequest, restartRequested, targets } = checked;
+  const {
+    promptTier,
+    chineseTitle,
+    disableWorkReminder,
+    compactAttachmentGuard,
+    hasContextRequest,
+    restartRequested,
+    targets
+  } = checked;
+  const hasBinaryEnhanceRequest =
+    promptTier !== null ||
+    chineseTitle !== null ||
+    disableWorkReminder !== null ||
+    compactAttachmentGuard !== null;
   const logs = [];
   const targetResults = [];
   const targetBuilds = {};
@@ -1975,7 +2315,7 @@ function applyEnhancePatch(payload = {}, options = {}) {
   let changedTargets = 0;
 
   try {
-    if (promptTier !== null || chineseTitle !== null) {
+    if (hasBinaryEnhanceRequest) {
       for (const target of targets) {
         try {
           const bakPath = getEnhanceBackupPath(target.path, options);
@@ -1990,6 +2330,7 @@ function applyEnhancePatch(payload = {}, options = {}) {
             const cleanStockBuf = Buffer.from(origDiskBuf);
             if (curTier === 0) {
               applyChineseTitlePatchToBuffer(cleanStockBuf, false);
+              applyCompactAttachmentPatchToBuffer(cleanStockBuf, false);
             }
             fs.writeFileSync(bakPath, cleanStockBuf);
             bakBuf = cleanStockBuf;
@@ -2001,6 +2342,7 @@ function applyEnhancePatch(payload = {}, options = {}) {
             } else if (curTier === 0) {
               const cleanStockBuf = Buffer.from(origDiskBuf);
               applyChineseTitlePatchToBuffer(cleanStockBuf, false);
+              applyCompactAttachmentPatchToBuffer(cleanStockBuf, false);
               fs.writeFileSync(bakPath, cleanStockBuf);
               bakBuf = cleanStockBuf;
               logs.push(`[备份刷新] 检测到 ${path.basename(target.path)} 已升级，已刷新备份`);
@@ -2013,7 +2355,15 @@ function applyEnhancePatch(payload = {}, options = {}) {
             }
           }
 
-          const { nextBuf, titleMatchedCount, dirtyRanges } = patchSingleEnhanceBuffer(target, origDiskBuf, bakBuf, promptTier, chineseTitle, logs);
+          const { nextBuf, titleMatchedCount, compactAttachmentMatchedCount, dirtyRanges } = patchSingleEnhanceBuffer(
+            target,
+            origDiskBuf,
+            bakBuf,
+            promptTier,
+            chineseTitle,
+            logs,
+            { disableWorkReminder, compactAttachmentGuard }
+          );
           const writeRes = writeBinarySafely(target.path, origDiskBuf, nextBuf, dirtyRanges, {
             entitlementsSourcePath: bakPath,
             skipCodesign: options.skipCodesign === true,
@@ -2028,7 +2378,7 @@ function applyEnhancePatch(payload = {}, options = {}) {
           }
           logs.push(
             writeRes.method === 'unchanged'
-              ? `[无变更] ${path.basename(target.path)} 提示词与标题已处于目标状态`
+              ? `[无变更] ${path.basename(target.path)} 提示词与内核补丁已处于目标状态`
               : `[写入成功] ${path.basename(target.path)} (${writeRes.method === 'rename-swap' ? '运行期热替换' : '原位写入'} ${writeRes.writtenBytes}B)`
           );
           targetResults.push({
@@ -2038,7 +2388,8 @@ function applyEnhancePatch(payload = {}, options = {}) {
             ok: true,
             method: writeRes.method,
             changed: writeRes.method !== 'unchanged',
-            titleMatchedCount
+            titleMatchedCount,
+            compactAttachmentMatchedCount
           });
         } catch (tErr) {
           targetResults.push({
@@ -2125,7 +2476,10 @@ function applyEnhancePatch(payload = {}, options = {}) {
   }
 
   const status = getEnhanceStatus({ ...options, forceRefresh: true });
-  recordEnhancePreferenceFromStatus(promptTier, chineseTitle, targetBuilds, status, options);
+  recordEnhancePreferenceFromStatus(promptTier, chineseTitle, targetBuilds, status, options, {
+    disableWorkReminder,
+    compactAttachmentGuard
+  });
   const finalStatus = getEnhanceStatus({ ...options, forceRefresh: false });
 
   return {
@@ -2137,6 +2491,10 @@ function applyEnhancePatch(payload = {}, options = {}) {
     appliedPromptTier: finalStatus?.summary?.promptTier ?? 0,
     appliedChineseTitleMode: finalStatus?.summary?.chineseTitleMode ?? 'en',
     appliedChineseTitleEnabled: Boolean(finalStatus?.summary?.chineseTitleEnabled),
+    appliedWorkReminderMode: finalStatus?.summary?.workReminderMode ?? 'unsupported',
+    appliedDisableWorkReminder: Boolean(finalStatus?.summary?.disableWorkReminderEnabled),
+    appliedCompactAttachmentMode: finalStatus?.summary?.compactAttachmentMode ?? 'unsupported',
+    appliedCompactAttachmentGuard: Boolean(finalStatus?.summary?.compactAttachmentGuardEnabled),
     restarted,
     killedProcesses,
     logs,
@@ -2144,7 +2502,9 @@ function applyEnhancePatch(payload = {}, options = {}) {
   };
 }
 
-async function applySingleEnhanceTargetCoreAsync(target, promptTier, chineseTitle, options = {}) {
+async function applySingleEnhanceTargetCoreAsync(target, promptTier, chineseTitle, options = {}, extraPatch = {}) {
+  const disableWorkReminder = extraPatch.disableWorkReminder ?? null;
+  const compactAttachmentGuard = extraPatch.compactAttachmentGuard ?? null;
   const localLogs = [];
   let readMs = 0;
   let parseMs = 0;
@@ -2161,6 +2521,8 @@ async function applySingleEnhanceTargetCoreAsync(target, promptTier, chineseTitl
   const curTemplates = parsePeEmbedTemplates(origDiskBuf);
   const curTier = detectPromptTier(curTemplates, origDiskBuf);
   const curTitleInfo = chineseTitle !== null ? inspectChineseTitleRules(origDiskBuf) : null;
+  const curWorkReminderInfo = disableWorkReminder !== null ? inspectWorkReminderPatch(origDiskBuf) : null;
+  const curCompactAttachmentInfo = compactAttachmentGuard !== null ? inspectCompactAttachmentRules(origDiskBuf) : null;
   const peSum = parsePeSectionSummary(origDiskBuf);
   const peBuildKey = peSum?.peBuildKey || null;
   parseMs = performance.now() - p0;
@@ -2175,10 +2537,13 @@ async function applySingleEnhanceTargetCoreAsync(target, promptTier, chineseTitl
     if (!fs.existsSync(bakDir)) fs.mkdirSync(bakDir, { recursive: true });
     if (curTier === 0) {
       await fs.promises.copyFile(target.path, bakPath);
-      if (inspectChineseTitleRules(origDiskBuf).mode === 'zh') {
+      const hasZh = inspectChineseTitleRules(origDiskBuf).mode === 'zh';
+      const hasCompactGuarded = inspectCompactAttachmentRules(origDiskBuf).mode === 'guarded';
+      if (hasZh || hasCompactGuarded) {
         bakBuf = Buffer.from(origDiskBuf);
         const bakDirty = [];
-        applyChineseTitlePatchToBuffer(bakBuf, false, bakDirty);
+        if (hasZh) applyChineseTitlePatchToBuffer(bakBuf, false, bakDirty);
+        if (hasCompactGuarded) applyCompactAttachmentPatchToBuffer(bakBuf, false, bakDirty);
         await writeBinarySafelyAsync(bakPath, origDiskBuf, bakBuf, bakDirty, { skipCodesign: true });
       } else {
         bakBuf = origDiskBuf;
@@ -2192,14 +2557,21 @@ async function applySingleEnhanceTargetCoreAsync(target, promptTier, chineseTitl
   }
   backupMs = performance.now() - b0;
 
-  // 幂等快路径：若当前目标与期望档位、标题完全一致且备份无需额外迁移刷新，直接跳过 220MB 复制、补丁和全盘写比对
+  // 幂等快路径：若当前目标与期望档位、标题、内核修复补丁完全一致且备份无需额外迁移刷新，直接跳过 220MB 复制、补丁和全盘写比对
   const tierMatched = promptTier === null || curTier === promptTier;
   const titleMatched = chineseTitle === null ||
     curTitleInfo.mode === 'unsupported' ||
     (chineseTitle === true && curTitleInfo.mode === 'zh') ||
     (chineseTitle === false && curTitleInfo.mode === 'en');
+  const workReminderMatched = disableWorkReminder === null ||
+    !curWorkReminderInfo?.supported ||
+    curWorkReminderInfo.enabled === disableWorkReminder;
+  const compactAttachmentMatched = compactAttachmentGuard === null ||
+    curCompactAttachmentInfo.mode === 'unsupported' ||
+    (compactAttachmentGuard === true && curCompactAttachmentInfo.mode === 'guarded') ||
+    (compactAttachmentGuard === false && curCompactAttachmentInfo.mode === 'stock');
 
-  let needWriteAndPatch = !(tierMatched && titleMatched);
+  let needWriteAndPatch = !(tierMatched && titleMatched && workReminderMatched && compactAttachmentMatched);
   if (!needWriteAndPatch && !bakPreparedFresh && fs.existsSync(bakPath)) {
     const existingBakStat = await fs.promises.stat(bakPath);
     if (isMachO64Buffer(origDiskBuf)) {
@@ -2229,6 +2601,7 @@ async function applySingleEnhanceTargetCoreAsync(target, promptTier, chineseTitl
 
   let writeRes = { writtenBytes: 0, method: 'unchanged' };
   let titleMatchedCount = curTitleInfo ? curTitleInfo.matchedCount : null;
+  let compactAttachmentMatchedCount = curCompactAttachmentInfo ? curCompactAttachmentInfo.matchedCount : null;
   let resultBuf = origDiskBuf;
 
   if (needWriteAndPatch) {
@@ -2239,10 +2612,13 @@ async function applySingleEnhanceTargetCoreAsync(target, promptTier, chineseTitl
         bakBuf = existingBak;
       } else if (curTier === 0) {
         await fs.promises.copyFile(target.path, bakPath);
-        if (inspectChineseTitleRules(origDiskBuf).mode === 'zh') {
+        const hasZh = inspectChineseTitleRules(origDiskBuf).mode === 'zh';
+        const hasCompactGuarded = inspectCompactAttachmentRules(origDiskBuf).mode === 'guarded';
+        if (hasZh || hasCompactGuarded) {
           const cleanStockBuf = Buffer.from(origDiskBuf);
           const bakDirty = [];
-          applyChineseTitlePatchToBuffer(cleanStockBuf, false, bakDirty);
+          if (hasZh) applyChineseTitlePatchToBuffer(cleanStockBuf, false, bakDirty);
+          if (hasCompactGuarded) applyCompactAttachmentPatchToBuffer(cleanStockBuf, false, bakDirty);
           await writeBinarySafelyAsync(bakPath, origDiskBuf, cleanStockBuf, bakDirty, { skipCodesign: true });
           bakBuf = cleanStockBuf;
         } else {
@@ -2262,9 +2638,13 @@ async function applySingleEnhanceTargetCoreAsync(target, promptTier, chineseTitl
     await yieldEventLoop();
 
     const pa0 = performance.now();
-    const patched = patchSingleEnhanceBuffer(target, origDiskBuf, bakBuf, promptTier, chineseTitle, localLogs);
+    const patched = patchSingleEnhanceBuffer(target, origDiskBuf, bakBuf, promptTier, chineseTitle, localLogs, {
+      disableWorkReminder,
+      compactAttachmentGuard
+    });
     resultBuf = patched.nextBuf;
     titleMatchedCount = patched.titleMatchedCount;
+    compactAttachmentMatchedCount = patched.compactAttachmentMatchedCount;
     patchMs = performance.now() - pa0;
 
     await yieldEventLoop();
@@ -2289,11 +2669,25 @@ async function applySingleEnhanceTargetCoreAsync(target, promptTier, chineseTitl
           : `[中文标题] ${target.label} 未包含会话标题生成指令（已跳过）`
       );
     }
+    if (disableWorkReminder !== null) {
+      localLogs.push(
+        curWorkReminderInfo?.supported
+          ? `[效率提醒] ${target.label} -> ${disableWorkReminder ? '已屏蔽周期性效率提醒' : '官方默认（保留提醒）'}`
+          : `[效率提醒] ${target.label} 未检测到 ${WORK_REMINDER_SYMBOL} 符号（已跳过）`
+      );
+    }
+    if (compactAttachmentGuard !== null) {
+      localLogs.push(
+        compactAttachmentMatchedCount > 0
+          ? `[压缩附件] ${target.label} -> ${compactAttachmentGuard ? '已标注为历史媒体参考' : '官方默认附件标签'} (处理 ${compactAttachmentMatchedCount} 处)`
+          : `[压缩附件] ${target.label} 未包含压缩检查点附件标签（已跳过）`
+      );
+    }
   }
 
   localLogs.push(
     writeRes.method === 'unchanged'
-      ? `[无变更] ${path.basename(target.path)} 提示词与标题已处于目标状态`
+      ? `[无变更] ${path.basename(target.path)} 提示词与内核补丁已处于目标状态`
       : `[写入成功] ${path.basename(target.path)} (${writeRes.method === 'rename-swap' ? '运行期热替换' : '原位写入'} ${writeRes.writtenBytes}B)`
   );
 
@@ -2342,7 +2736,10 @@ async function applySingleEnhanceTargetCoreAsync(target, promptTier, chineseTitl
       changed: writeRes.method !== 'unchanged',
       promptTier: inspectedAfter.promptTier,
       chineseTitleMode: inspectedAfter.chineseTitleMode,
-      titleMatchedCount
+      workReminderMode: inspectedAfter.workReminderMode,
+      compactAttachmentMode: inspectedAfter.compactAttachmentMode,
+      titleMatchedCount,
+      compactAttachmentMatchedCount
     },
     timings: { readMs, parseMs, backupMs, patchMs, writeMs }
   };
@@ -2356,7 +2753,22 @@ async function applyEnhancePatchAsync(payload = {}, options = {}) {
   const checked = validateEnhanceApplyInputs(payload, options);
   if (!checked.ok) return checked;
 
-  const { platform, arch, promptTier, chineseTitle, hasContextRequest, restartRequested, targets } = checked;
+  const {
+    platform,
+    arch,
+    promptTier,
+    chineseTitle,
+    disableWorkReminder,
+    compactAttachmentGuard,
+    hasContextRequest,
+    restartRequested,
+    targets
+  } = checked;
+  const hasBinaryEnhanceRequest =
+    promptTier !== null ||
+    chineseTitle !== null ||
+    disableWorkReminder !== null ||
+    compactAttachmentGuard !== null;
   const logs = [];
   const targetResults = [];
   const targetBuilds = {};
@@ -2371,7 +2783,7 @@ async function applyEnhancePatchAsync(payload = {}, options = {}) {
   let writeMs = 0;
 
   try {
-    if (promptTier !== null || chineseTitle !== null) {
+    if (hasBinaryEnhanceRequest) {
       for (const target of targets) {
         await contextUnlock.enqueueUnlockTargetWrite(target.path, async () => {
           try {
@@ -2381,6 +2793,8 @@ async function applyEnhancePatchAsync(payload = {}, options = {}) {
                 target,
                 promptTier,
                 chineseTitle,
+                disableWorkReminder,
+                compactAttachmentGuard,
                 options: sanitizeEnhanceWorkerOptions(options)
               });
               if (wRes && wRes._workerHandled) {
@@ -2388,7 +2802,13 @@ async function applyEnhancePatchAsync(payload = {}, options = {}) {
               }
             }
             if (!outcome) {
-              outcome = await applySingleEnhanceTargetCoreAsync(target, promptTier, chineseTitle, options);
+              outcome = await applySingleEnhanceTargetCoreAsync(
+                target,
+                promptTier,
+                chineseTitle,
+                options,
+                { disableWorkReminder, compactAttachmentGuard }
+              );
             }
             if (!outcome || !outcome.ok) {
               throw new Error(outcome?.error || '目标应用失败');
@@ -2515,7 +2935,10 @@ async function applyEnhancePatchAsync(payload = {}, options = {}) {
   }
   const procInfo = await checkLanguageServerRunningAsync({ ...options, forceRefresh: restartRequested });
   const preStatus = finalizeEnhanceStatus(platform, arch, finalBinaries, procInfo, options);
-  recordEnhancePreferenceFromStatus(promptTier, chineseTitle, targetBuilds, preStatus, options);
+  recordEnhancePreferenceFromStatus(promptTier, chineseTitle, targetBuilds, preStatus, options, {
+    disableWorkReminder,
+    compactAttachmentGuard
+  });
   const status = finalizeEnhanceStatus(platform, arch, finalBinaries, procInfo, options);
   const echoMs = performance.now() - s0;
 
@@ -2528,6 +2951,10 @@ async function applyEnhancePatchAsync(payload = {}, options = {}) {
     appliedPromptTier: status?.summary?.promptTier ?? 0,
     appliedChineseTitleMode: status?.summary?.chineseTitleMode ?? 'en',
     appliedChineseTitleEnabled: Boolean(status?.summary?.chineseTitleEnabled),
+    appliedWorkReminderMode: status?.summary?.workReminderMode ?? 'unsupported',
+    appliedDisableWorkReminder: Boolean(status?.summary?.disableWorkReminderEnabled),
+    appliedCompactAttachmentMode: status?.summary?.compactAttachmentMode ?? 'unsupported',
+    appliedCompactAttachmentGuard: Boolean(status?.summary?.compactAttachmentGuardEnabled),
     restarted,
     killedProcesses,
     logs,
@@ -2546,14 +2973,28 @@ async function applyEnhancePatchAsync(payload = {}, options = {}) {
 
 function restoreAllEnhance(options = {}) {
   return applyEnhancePatch(
-    { promptTier: 0, chineseTitle: false, contextMode: 'default', contextRestoreOptional: true },
+    {
+      promptTier: 0,
+      chineseTitle: false,
+      disableWorkReminder: false,
+      compactAttachmentGuard: false,
+      contextMode: 'default',
+      contextRestoreOptional: true
+    },
     options
   );
 }
 
 function restoreAllEnhanceAsync(options = {}) {
   return applyEnhancePatchAsync(
-    { promptTier: 0, chineseTitle: false, contextMode: 'default', contextRestoreOptional: true },
+    {
+      promptTier: 0,
+      chineseTitle: false,
+      disableWorkReminder: false,
+      compactAttachmentGuard: false,
+      contextMode: 'default',
+      contextRestoreOptional: true
+    },
     options
   );
 }
@@ -2711,7 +3152,16 @@ if (!isMainThread && workerData && workerData.agEnhanceWorker && parentPort) {
         result = { statSig, inspected };
       } else if (cmd === 'applyTarget') {
         const opts = { ...(payload.options || {}), _inWorker: true };
-        result = await applySingleEnhanceTargetCoreAsync(payload.target, payload.promptTier, payload.chineseTitle, opts);
+        result = await applySingleEnhanceTargetCoreAsync(
+          payload.target,
+          payload.promptTier,
+          payload.chineseTitle,
+          opts,
+          {
+            disableWorkReminder: payload.disableWorkReminder,
+            compactAttachmentGuard: payload.compactAttachmentGuard
+          }
+        );
       } else {
         throw new Error(`Unknown enhance worker command: ${cmd}`);
       }
@@ -2733,6 +3183,12 @@ module.exports = {
   PROMPT_TIER_META,
   CHINESE_TITLE_META,
   CHINESE_TITLE_RULES,
+  WORK_REMINDER_SYMBOL,
+  WORK_REMINDER_META,
+  WORK_REMINDER_PATCH_ARM64,
+  WORK_REMINDER_PATCH_X64,
+  COMPACT_ATTACHMENT_RULES,
+  COMPACT_ATTACHMENT_META,
   TIER3_GUIDELINES,
   TIER3_FUNCTION_CALL,
   TIER3_COMMUNICATION_STYLE,
@@ -2741,6 +3197,7 @@ module.exports = {
   TIER4_COMMUNICATION_STYLE,
   normalizePromptTier,
   normalizeChineseTitleMode,
+  normalizeBooleanPatchMode,
   resolveTargetBinaries,
   parsePeEmbedTemplates,
   isSamePeBuild,
@@ -2749,6 +3206,10 @@ module.exports = {
   inspectChineseTitleRules,
   applyPromptTierToBuffer,
   applyChineseTitlePatchToBuffer,
+  inspectCompactAttachmentRules,
+  applyCompactAttachmentPatchToBuffer,
+  inspectWorkReminderPatch,
+  applyWorkReminderPatchToBuffer,
   getEnhanceStatus,
   getEnhanceStatusAsync,
   applyEnhancePatch,

@@ -12829,7 +12829,7 @@
     } else if (status === 'send_failed') {
       badge = isEnEval ? 'Send failed (unconfirmed)' : (isTwEval ? '發送失敗（未確認）' : '发送失败（未确认）');
       pillClass = 'pill-bad';
-      const errMsg = evalCore.errorMessage ? translateBackendText(evalCore.errorMessage) : (isEnEval ? 'network or transport error' : (isTwEval ? '網路或傳輸錯誤' : '网络或传输错误'));
+      const errMsg = evalCore.errorMessage ? translateBackendText(evalCore.errorMessage) : (isEnEval ? 'network or transport error' : (isTwEval ? '網絡或傳輸錯誤' : '网络或传输错误'));
       diagnosis = isEnEval
         ? `Request failed (${errMsg}); actual budget could not be confirmed.`
         : (isTwEval ? `本次請求發送失敗（${errMsg}），因此無法確認實際預算。` : `本次请求发送失败（${evalCore.errorMessage || '网络或传输错误'}），因此无法确认实际预算。`);
@@ -15915,11 +15915,20 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   };
   const panelLangSaveBadge = el('panel-lang-save-badge');
   const btnClientLangZhCn = el('btn-client-lang-zh-CN');
+  const btnClientLangZhHk = el('btn-client-lang-zh-HK');
   const btnClientLangEn = el('btn-client-lang-en');
   let selectedClientLanguage = null;
   let clientLangExplicitlyPicked = false;
   let isClientLangBusy = false;
   let hasExplicitPanelLanguage = Boolean(resolveExplicitPanelLanguagePref());
+
+  function normalizeClientUiLang(val, fallback = 'en') {
+    const raw = String(val || '').trim().toLowerCase();
+    if (raw === 'zh-hk' || raw === 'zh-hant' || raw === 'zh-tw' || raw === 'hk') return 'zh-HK';
+    if (raw === 'zh-cn' || raw === 'zh-hans' || raw === 'zh' || raw === 'cn') return 'zh-CN';
+    if (raw === 'en' || raw.startsWith('en-')) return 'en';
+    return fallback;
+  }
 
   function syncPanelLanguageButtons(lang) {
     const normalized = normalizePanelLanguage(lang);
@@ -15941,17 +15950,24 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   }
 
   function syncClientLanguageButtons() {
-    const activeClientLang = selectedClientLanguage || (currentChineseEnabled ? 'zh-CN' : 'en');
-    const isZh = activeClientLang === 'zh-CN';
+    const activeClientLang = selectedClientLanguage || (currentChineseEnabled ? (currentChineseLanguage || 'zh-CN') : 'en');
+    const isZhCn = activeClientLang === 'zh-CN';
+    const isZhHk = activeClientLang === 'zh-HK';
+    const isEn = !isZhCn && !isZhHk;
     if (btnClientLangZhCn) {
-      if (isZh) addClass(btnClientLangZhCn, 'active');
+      if (isZhCn) addClass(btnClientLangZhCn, 'active');
       else removeClass(btnClientLangZhCn, 'active');
-      btnClientLangZhCn.setAttribute?.('aria-pressed', String(isZh));
+      btnClientLangZhCn.setAttribute?.('aria-pressed', String(isZhCn));
+    }
+    if (btnClientLangZhHk) {
+      if (isZhHk) addClass(btnClientLangZhHk, 'active');
+      else removeClass(btnClientLangZhHk, 'active');
+      btnClientLangZhHk.setAttribute?.('aria-pressed', String(isZhHk));
     }
     if (btnClientLangEn) {
-      if (!isZh) addClass(btnClientLangEn, 'active');
+      if (isEn) addClass(btnClientLangEn, 'active');
       else removeClass(btnClientLangEn, 'active');
-      btnClientLangEn.setAttribute?.('aria-pressed', String(!isZh));
+      btnClientLangEn.setAttribute?.('aria-pressed', String(isEn));
     }
   }
 
@@ -16130,6 +16146,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
 
   let isChineseExpanded = false;
   let currentChineseEnabled = false;
+  let currentChineseLanguage = 'en';
 
   btnToggleChinese?.addEventListener('click', () => {
     isChineseExpanded = !isChineseExpanded;
@@ -16266,6 +16283,8 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   const btnApplyBrandTitle = el('btn-apply-brand-title');
   const brandApplyFeedback = el('brand-apply-feedback');
   const enhanceChineseTitleCheck = el('chk-enhance-chinese-title');
+  const enhanceDisableWorkReminderCheck = el('chk-enhance-disable-work-reminder');
+  const enhanceCompactAttachmentCheck = el('chk-enhance-compact-attachment-guard');
   const btnApplyEnhancePrompt = el('btn-enhance-apply-prompt');
   const btnRefreshEnhance = el('btn-enhance-refresh');
   const enhancePromptResult = el('enhance-prompt-result');
@@ -16279,8 +16298,12 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   let currentEnhanceStatus = null;
   let selectedEnhanceTier = 0;
   let enhanceTitleDraft = false;
+  let enhanceWorkReminderDraft = false;
+  let enhanceCompactAttachmentDraft = false;
   let enhanceTierDirty = false;
   let enhanceTitleDirty = false;
+  let enhanceWorkReminderDirty = false;
+  let enhanceCompactAttachmentDirty = false;
   let enhanceStatusReqSeq = 0;
   let pendingEnhanceConfirmMode = null; // 'preset' | 'restore' | null
   let isEnhanceBusy = false;
@@ -16457,6 +16480,17 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       btn.disabled = lockPromptControls;
     });
     if (enhanceChineseTitleCheck) enhanceChineseTitleCheck.disabled = lockPromptControls;
+    const enhSummary = currentEnhanceStatus?.summary || currentEnhanceStatus;
+    if (enhanceDisableWorkReminderCheck) {
+      enhanceDisableWorkReminderCheck.disabled = Boolean(
+        lockPromptControls || enhSummary?.workReminderMode === 'unsupported'
+      );
+    }
+    if (enhanceCompactAttachmentCheck) {
+      enhanceCompactAttachmentCheck.disabled = Boolean(
+        lockPromptControls || enhSummary?.compactAttachmentMode === 'unsupported'
+      );
+    }
     if (btnApplyEnhancePrompt) btnApplyEnhancePrompt.disabled = lockPromptControls;
     if (btnRefreshEnhance) btnRefreshEnhance.disabled = Boolean(isEnhanceBusy);
     if (btnEnhancePresetApply) btnEnhancePresetApply.disabled = Boolean(isEnhanceBusy);
@@ -16495,6 +16529,10 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     const tierNum = s?.promptTier ?? s?.detectedTier;
     const hasTitle = Boolean(s?.chineseTitleEnabled);
     const titleMode = s?.chineseTitleMode || (hasTitle ? 'zh' : 'en');
+    const hasWorkReminderPatch = Boolean(s?.disableWorkReminderEnabled);
+    const workReminderMode = s?.workReminderMode || (hasWorkReminderPatch ? 'disabled' : 'unsupported');
+    const hasCompactAttachmentPatch = Boolean(s?.compactAttachmentGuardEnabled);
+    const compactAttachmentMode = s?.compactAttachmentMode || (hasCompactAttachmentPatch ? 'guarded' : 'unsupported');
     const slotCount = Number(s?.slotCount || 0);
     const totalCap = Number(s?.totalCapacityBytes || 0);
     const activeBytes = Number(s?.activeSlotBytes || 0);
@@ -16506,8 +16544,11 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       data.supported &&
       !isUnsupported &&
       ((enhanceTierDirty && Number(selectedEnhanceTier) !== Number(tierNum)) ||
-        (enhanceTitleDirty && Boolean(enhanceChineseTitleCheck ? enhanceChineseTitleCheck.checked : enhanceTitleDraft) !== hasTitle))
+        (enhanceTitleDirty && Boolean(enhanceChineseTitleCheck ? enhanceChineseTitleCheck.checked : enhanceTitleDraft) !== hasTitle) ||
+        (enhanceWorkReminderDirty && workReminderMode !== 'unsupported' && Boolean(enhanceDisableWorkReminderCheck ? enhanceDisableWorkReminderCheck.checked : enhanceWorkReminderDraft) !== hasWorkReminderPatch) ||
+        (enhanceCompactAttachmentDirty && compactAttachmentMode !== 'unsupported' && Boolean(enhanceCompactAttachmentCheck ? enhanceCompactAttachmentCheck.checked : enhanceCompactAttachmentDraft) !== hasCompactAttachmentPatch))
     );
+    const hasAnyActiveEnhance = Boolean(Number(tierNum) > 0 || hasTitle || hasWorkReminderPatch || hasCompactAttachmentPatch);
 
     if (enhanceGlobalBadge) {
       if (!data) {
@@ -16525,10 +16566,10 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       } else if (syncState === 'pending_ls_restart' || hasPendingLsReload) {
         enhanceGlobalBadge.textContent = t('enhance.status.pendingRestartLs');
         enhanceGlobalBadge.className = 'key-pill pill-warn';
-      } else if (syncState === 'runtime_confirmed' && (Number(tierNum) > 0 || hasTitle)) {
+      } else if (syncState === 'runtime_confirmed' && hasAnyActiveEnhance) {
         enhanceGlobalBadge.textContent = t('enhance.status.runtimeConfirmed');
         enhanceGlobalBadge.className = 'key-pill pill-ok';
-      } else if (Number(tierNum) > 0 || hasTitle) {
+      } else if (hasAnyActiveEnhance) {
         enhanceGlobalBadge.textContent = t('enhance.status.patchedActive');
         enhanceGlobalBadge.className = 'key-pill pill-ok';
       } else {
@@ -16728,6 +16769,20 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         if (enhanceChineseTitleCheck) enhanceChineseTitleCheck.checked = enhanceTitleDraft;
         if (forceSyncDrafts) enhanceTitleDirty = false;
       }
+      if (forceSyncDrafts || !enhanceWorkReminderDirty) {
+        enhanceWorkReminderDraft = useSavedAfterUpdate
+          ? Boolean(s.savedDisableWorkReminder)
+          : Boolean(s.disableWorkReminderEnabled);
+        if (enhanceDisableWorkReminderCheck) enhanceDisableWorkReminderCheck.checked = enhanceWorkReminderDraft;
+        if (forceSyncDrafts) enhanceWorkReminderDirty = false;
+      }
+      if (forceSyncDrafts || !enhanceCompactAttachmentDirty) {
+        enhanceCompactAttachmentDraft = useSavedAfterUpdate
+          ? Boolean(s.savedCompactAttachmentGuard)
+          : Boolean(s.compactAttachmentGuardEnabled);
+        if (enhanceCompactAttachmentCheck) enhanceCompactAttachmentCheck.checked = enhanceCompactAttachmentDraft;
+        if (forceSyncDrafts) enhanceCompactAttachmentDirty = false;
+      }
       if (useSavedAfterUpdate && (!enhancePromptResult || enhancePromptResult.style.display === 'none')) {
         const savedTierSnap = Number(s.savedPromptTier);
         const savedTitleSnap = Boolean(s.savedChineseTitle);
@@ -16791,6 +16846,20 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     renderEnhanceSectionUI();
   });
 
+  enhanceDisableWorkReminderCheck?.addEventListener('change', (e) => {
+    if (isEnhanceBusy) return;
+    enhanceWorkReminderDraft = Boolean(e?.target?.checked);
+    enhanceWorkReminderDirty = true;
+    renderEnhanceSectionUI();
+  });
+
+  enhanceCompactAttachmentCheck?.addEventListener('change', (e) => {
+    if (isEnhanceBusy) return;
+    enhanceCompactAttachmentDraft = Boolean(e?.target?.checked);
+    enhanceCompactAttachmentDirty = true;
+    renderEnhanceSectionUI();
+  });
+
   btnToggleEnhanceDetails?.addEventListener('click', () => {
     if (!enhanceDetailsBody) return;
     const isHidden = enhanceDetailsBody.style.display === 'none' || !enhanceDetailsBody.style.display;
@@ -16812,6 +16881,24 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     }
     const submittedTier = Number(selectedEnhanceTier);
     const submittedTitle = enhanceTitleDirty ? Boolean(enhanceTitleDraft) : (enhanceChineseTitleCheck ? Boolean(enhanceChineseTitleCheck.checked) : Boolean(enhanceTitleDraft));
+    const curSummary = currentEnhanceStatus?.summary || currentEnhanceStatus;
+    const submittedWorkReminder = enhanceWorkReminderDirty
+      ? Boolean(enhanceWorkReminderDraft)
+      : (enhanceDisableWorkReminderCheck ? Boolean(enhanceDisableWorkReminderCheck.checked) : Boolean(enhanceWorkReminderDraft));
+    const submittedCompactAttachment = enhanceCompactAttachmentDirty
+      ? Boolean(enhanceCompactAttachmentDraft)
+      : (enhanceCompactAttachmentCheck ? Boolean(enhanceCompactAttachmentCheck.checked) : Boolean(enhanceCompactAttachmentDraft));
+    const applyPayload = {
+      promptTier: submittedTier,
+      chineseTitle: submittedTitle,
+      restartLanguageServer: false
+    };
+    if (enhanceWorkReminderDirty || (curSummary?.workReminderMode && curSummary.workReminderMode !== 'unsupported')) {
+      applyPayload.disableWorkReminder = submittedWorkReminder;
+    }
+    if (enhanceCompactAttachmentDirty || (curSummary?.compactAttachmentMode && curSummary.compactAttachmentMode !== 'unsupported')) {
+      applyPayload.compactAttachmentGuard = submittedCompactAttachment;
+    }
     isEnhanceBusy = true;
     syncEnhanceInteractiveDisabledState();
     if (btnApplyEnhancePrompt) {
@@ -16821,11 +16908,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     showEnhancePromptResult(true, () => t('enhance.btn.applyPromptBusy'));
     try {
       await yieldForSettingsPaint();
-      const res = await invokeEnhanceApi('apply', {
-        promptTier: submittedTier,
-        chineseTitle: submittedTitle,
-        restartLanguageServer: false
-      });
+      const res = await invokeEnhanceApi('apply', applyPayload);
       if (!res || !res.ok) {
         const errPayload = res;
         const resolveErr = () => t('enhance.result.fail', { err: resolveSettingsErrorText(errPayload, 'msg.unknownErr') });
@@ -16844,6 +16927,8 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         hasPendingLsReload = needLsRestart;
         enhanceTierDirty = false;
         enhanceTitleDirty = false;
+        enhanceWorkReminderDirty = false;
+        enhanceCompactAttachmentDirty = false;
 
         const resolveSuccess = (!changedAny && !needLsRestart)
           ? () => t('enhance.result.alreadyApplied', {
@@ -16960,8 +17045,11 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
 
         if (wantLang) {
           try {
+            const targetLangOnEnable = currentChineseLanguage === 'zh-HK'
+              ? 'zh-HK'
+              : (currentPanelLanguage === 'zh-TW' ? 'zh-HK' : 'zh-CN');
             const lRes = await invokeModulesApi('toggle', 'chinese', Boolean(wantLang.enable), {
-              language: wantLang.enable ? 'zh-CN' : 'en',
+              language: wantLang.enable ? targetLangOnEnable : 'en',
               brandTitle: wantLang.enable ? currentBrandTitle : 'english'
             });
             if (!lRes || !lRes.ok) {
@@ -17622,7 +17710,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     try {
       await yieldForSettingsPaint();
       const res = await invokeModulesApi('toggle', 'chinese', currentChineseEnabled, {
-        language: currentChineseEnabled ? 'zh-CN' : 'en',
+        language: currentChineseEnabled ? (currentChineseLanguage || 'zh-CN') : 'en',
         brandTitle: modeKey
       });
       if (!res || !res.ok) {
@@ -17711,9 +17799,12 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       }
 
       const cfgLangNorm = String(cfg.modules?.chinese?.language || '').trim().toLowerCase();
-      currentChineseEnabled = cfgLangNorm ? (cfgLangNorm === 'zh-cn') : Boolean(cfg.modules?.chinese?.enabled);
+      currentChineseLanguage = cfgLangNorm
+        ? normalizeClientUiLang(cfgLangNorm, cfg.modules?.chinese?.enabled ? 'zh-CN' : 'en')
+        : (cfg.modules?.chinese?.enabled ? 'zh-CN' : 'en');
+      currentChineseEnabled = currentChineseLanguage === 'zh-CN' || currentChineseLanguage === 'zh-HK';
       if (!isClientLangBusy && !clientLangExplicitlyPicked) {
-        selectedClientLanguage = currentChineseEnabled ? 'zh-CN' : 'en';
+        selectedClientLanguage = currentChineseEnabled ? currentChineseLanguage : 'en';
       }
       syncRecommendedCheckboxes();
       currentBrandTitle = cfg.modules?.chinese?.brandTitle || 'english';
@@ -17744,7 +17835,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
             "[data-testid='title-menu-bar-item']"
           ];
           const exactSystemLabels = new Set([
-            '新建对话', '新建会话', '自动化', '设置', '打开 IDE', '工作区', '视图', '窗口', '自定义扩展'
+            '新建对话', '新建会话', '新建對話', '新建工作階段', '自动化', '自動化', '设置', '設定', '打开 IDE', '開啟 IDE', '工作区', '工作區', '视图', '檢視', '窗口', '視窗', '自定义扩展', '自訂擴充功能'
           ]);
           for (let i = 0; i < fixedSelectors.length; i++) {
             const nodes = document.querySelectorAll ? document.querySelectorAll(fixedSelectors[i]) : [];
@@ -17764,7 +17855,13 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           || resolveHostClientLanguageSignal()
         );
         if (hasExplicitRuntimeSignal) {
-          const followLang = isDomTranslated ? 'zh-CN' : 'en';
+          const domLang = String(
+            (typeof window.__AGY_I18N_CONFIG__ === 'object' && window.__AGY_I18N_CONFIG__?.language)
+            || runtimeMeta?.chineseBootLanguage
+            || currentChineseLanguage
+            || ''
+          ).trim().toLowerCase();
+          const followLang = isDomTranslated ? (domLang === 'zh-hk' || domLang === 'zh-tw' ? 'zh-TW' : 'zh-CN') : 'en';
           if (followLang !== currentPanelLanguage) {
             void applyPanelLanguage(followLang, { persist: false });
           }
@@ -17914,9 +18011,9 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   async function setClientLanguageTarget(targetLangOrBool, opts = {}) {
     if (isClientLangBusy) return null;
     const targetLang = typeof targetLangOrBool === 'string'
-      ? (targetLangOrBool.toLowerCase() === 'zh-cn' ? 'zh-CN' : 'en')
+      ? normalizeClientUiLang(targetLangOrBool, 'en')
       : (targetLangOrBool ? 'zh-CN' : 'en');
-    const wantChinese = targetLang === 'zh-CN';
+    const wantChinese = targetLang === 'zh-CN' || targetLang === 'zh-HK';
     selectedClientLanguage = targetLang;
     syncClientLanguageButtons();
 
@@ -17943,7 +18040,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       }
       const returnedCh = res.data?.modules?.chinese;
       if (returnedCh) {
-        const readbackLang = String(returnedCh.language || (returnedCh.enabled ? 'zh-CN' : 'en')).toLowerCase() === 'zh-cn' ? 'zh-CN' : 'en';
+        const readbackLang = normalizeClientUiLang(returnedCh.language || (returnedCh.enabled ? 'zh-CN' : 'en'), 'en');
         if (readbackLang !== targetLang) {
           const mismatchMsg = t('mod.zh.readbackMismatch');
           clientLangFeedbackState = { ok: false, text: mismatchMsg };
@@ -17991,6 +18088,11 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     clientLangExplicitlyPicked = true;
     syncClientLanguageButtons();
   });
+  btnClientLangZhHk?.addEventListener('click', () => {
+    selectedClientLanguage = 'zh-HK';
+    clientLangExplicitlyPicked = true;
+    syncClientLanguageButtons();
+  });
   btnClientLangEn?.addEventListener('click', () => {
     selectedClientLanguage = 'en';
     clientLangExplicitlyPicked = true;
@@ -17998,7 +18100,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   });
 
   btnToggleChineseModule?.addEventListener('click', () => {
-    const curLang = currentChineseEnabled ? 'zh-CN' : 'en';
+    const curLang = currentChineseEnabled ? (currentChineseLanguage || 'zh-CN') : 'en';
     const nextLang = clientLangExplicitlyPicked && selectedClientLanguage
       ? selectedClientLanguage
       : (selectedClientLanguage && selectedClientLanguage !== curLang
@@ -20775,7 +20877,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
             autoSwitchTarget: encodeAutoSwitchTargetKey(asCfg.poolKey, asCfg.windowKey),
             autoSwitchMetric: asCfg.metricMode || 'remaining_pct',
             autoSwitchThreshold: Number.isFinite(Number(asCfg.thresholdPct)) ? Number(asCfg.thresholdPct) : 10,
-            clientLanguage: selectedClientLanguage || (currentChineseEnabled ? 'zh-CN' : 'en'),
+            clientLanguage: selectedClientLanguage || (currentChineseEnabled ? (currentChineseLanguage || 'zh-CN') : 'en'),
             brandTitle: selectedBrandTitle || currentBrandTitle || 'english',
             panelLanguage: currentPanelLanguage,
             enhancePromptTier: String(enhTierNum),
@@ -20817,7 +20919,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
             autoSwitchLiveSummaryTone: (typeof buildAutoSwitchRuleSummary === 'function' ? buildAutoSwitchRuleSummary(asCfg, ov).tone : 'idle'),
             autoSwitchCandidates,
             autoSwitchEmptyCandidatesText: t('ns.autoSwitch.emptyCands'),
-            clientLangBadgeText: chineseBadge?.textContent || (currentChineseEnabled ? '简体中文' : 'English'),
+            clientLangBadgeText: chineseBadge?.textContent || (currentChineseEnabled ? (currentChineseLanguage === 'zh-HK' ? '繁體中文（香港）' : '简体中文') : 'English'),
             clientLangBadgeClass: currentChineseEnabled && !needsRestartAfterApply ? 'is-accent' : (needsRestartAfterApply ? 'is-warn' : ''),
             clientLangDescText: chineseStatusDesc?.textContent || t('settings.clientLang.detecting'),
             clientLangBusy: Boolean(isClientLangBusy),
@@ -20994,7 +21096,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           return;
         }
         if (key === 'clientLanguage') {
-          selectedClientLanguage = value === 'zh-CN' ? 'zh-CN' : 'en';
+          selectedClientLanguage = normalizeClientUiLang(value, 'en');
           clientLangExplicitlyPicked = true;
           clientLangFeedbackState = { ok: null, text: '' };
           syncClientLanguageButtons();

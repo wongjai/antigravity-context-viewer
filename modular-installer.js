@@ -296,7 +296,15 @@ ${TAGS.METER_PRELOAD_END}\n`;
 /**
  * 生成桌面端汉化与品牌控制注入代码（仅对桌面端 DOM 进行处理，不篡改系统提示词与后端逻辑）
  */
-function generateChinesePreloadCode(dictContent, runtimeContent) {
+function generateChinesePreloadCode(dictContent, runtimeContent, extraDicts = null) {
+  const fs = require('fs');
+  const path = require('path');
+  const hkDictRaw = extraDicts && typeof extraDicts['zh-HK'] === 'string' && extraDicts['zh-HK'].trim()
+    ? extraDicts['zh-HK'].trim()
+    : null;
+  const hkBranch = hkDictRaw
+    ? `    if (_i18nConfig.language === 'zh-HK') {\n      var _hkDictData = ${hkDictRaw};\n      if (_hkDictData && typeof _hkDictData === 'object') _dictData = _hkDictData;\n    }`
+    : `    if (_i18nConfig.language === 'zh-HK' && _fs && _path && typeof __dirname === 'string') {\n      try {\n        var _hkP = _path.join(__dirname, 'i18n', 'zh-HK.json');\n        if (_fs.existsSync(_hkP)) {\n          var _hkParsed = JSON.parse(_fs.readFileSync(_hkP, 'utf8'));\n          if (_hkParsed && typeof _hkParsed === 'object') _dictData = _hkParsed;\n        }\n      } catch(_hkErr) {}\n    }`;
   return `\n${TAGS.CHINESE_START}
 (function() {
   try {
@@ -364,6 +372,7 @@ function generateChinesePreloadCode(dictContent, runtimeContent) {
     }
 
     var _dictData = ${dictContent.trim()};
+${hkBranch}
     if (typeof window !== 'undefined') {
       window.__AGY_I18N_CONFIG__ = _i18nConfig;
       window.__AGY_I18N_DATA__ = _dictData;
@@ -380,6 +389,57 @@ function generateChinesePreloadCode(dictContent, runtimeContent) {
   }
 })();
 ${TAGS.CHINESE_END}\n`;
+}
+
+/**
+ * 构建用于 CDP 免改盘热挂载 (live / watch) 的桌面端 i18n 注入脚本。
+ */
+function buildLiveClientI18nCode(chineseConfig, baseDir = __dirname) {
+  const fs = require('fs');
+  const path = require('path');
+  const ch = chineseConfig && typeof chineseConfig === 'object' ? chineseConfig : {};
+  const rawLang = String(ch.language || (ch.enabled ? 'zh-CN' : 'en')).trim();
+  const language = rawLang.toLowerCase() === 'zh-hk' ? 'zh-HK' : (rawLang.toLowerCase() === 'zh-cn' ? 'zh-CN' : 'en');
+  const enabled = Boolean(ch.enabled) && language !== 'en';
+  const brandTitle = String(ch.brandTitle || 'english');
+  if (!enabled && brandTitle === 'english') {
+    return null;
+  }
+  const dictFile = language === 'zh-HK' ? 'zh-HK.json' : 'zh-CN.json';
+  const root = baseDir || __dirname;
+  const dictPath = [
+    path.join(root, 'i18n', dictFile),
+    path.join(root, 'src', 'i18n', dictFile),
+    path.join(root, 'i18n', 'zh-CN.json')
+  ].find(p => fs.existsSync(p));
+  const runtimePath = [
+    path.join(root, 'i18n', 'i18n-runtime.js'),
+    path.join(root, 'src', 'i18n', 'i18n-runtime.js')
+  ].find(p => fs.existsSync(p));
+  if (!dictPath || !runtimePath) return null;
+
+  const dictContent = fs.readFileSync(dictPath, 'utf8').trim();
+  const runtimeContent = fs.readFileSync(runtimePath, 'utf8');
+  const cfgObj = { enabled, language, brandTitle };
+  return `(function() {
+  try {
+    var _cfg = ${JSON.stringify(cfgObj)};
+    var _dict = ${dictContent};
+    window.__AGY_I18N_CONFIG__ = _cfg;
+    window.__AGY_I18N_DATA__ = _dict;
+    globalThis.__AGY_I18N_CONFIG__ = _cfg;
+    globalThis.__AGY_I18N_DATA__ = _dict;
+    if (window.__AGY_I18N_INITIALIZED__ && typeof window.__AGY_RELOAD_ENGINE__ === 'function') {
+      window.__AGY_RELOAD_ENGINE__(_cfg, _dict);
+    } else {
+      ${runtimeContent}
+    }
+    window.__AGY_LIVE_I18N_STATE__ = { enabled: _cfg.enabled, language: _cfg.language, brandTitle: _cfg.brandTitle };
+    return { ok: true, language: _cfg.language, enabled: _cfg.enabled };
+  } catch (e) {
+    return { ok: false, error: String(e && e.message ? e.message : e) };
+  }
+})();`;
 }
 
 /**
@@ -617,6 +677,7 @@ module.exports = {
   generateMainWorldDecoratorScript,
   generateMeterPreloadCode,
   generateChinesePreloadCode,
+  buildLiveClientI18nCode,
   cleanUtilsSource,
   cleanPreloadSource,
   findWindowLoadHookTarget,

@@ -2308,6 +2308,7 @@
           <div class="ctx-segmented ctx-lang-segmented" id="client-lang-segmented" role="group" aria-label="客户端界面语言"
             data-i18n-aria="settings.clientLang.aria">
             <button id="btn-client-lang-zh-CN" class="ctx-seg-btn" type="button" data-client-lang="zh-CN">简体中文</button>
+            <button id="btn-client-lang-zh-HK" class="ctx-seg-btn" type="button" data-client-lang="zh-HK">繁體中文（香港）</button>
             <button id="btn-client-lang-en" class="ctx-seg-btn" type="button" data-client-lang="en">English</button>
           </div>
           <div class="ctx-small-label" style="margin-top:8px" data-i18n="enhance.brand.label">左上角品牌文字显示（仅作用于左上角品牌位，不影响
@@ -2419,6 +2420,22 @@
                 data-i18n="enhance.titlePatch.sub">等长替换会话命名提示词，不破坏原有长度对齐；支持随时改回官方英文。</span>
             </div>
             <input id="chk-enhance-chinese-title" type="checkbox">
+          </label>
+          <label class="ctx-toggle-row">
+            <div class="ctx-toggle-row-text">
+              <span class="ctx-toggle-row-title" data-i18n="enhance.workReminderPatch.label">屏蔽周期性效率提醒注入</span>
+              <span class="ctx-toggle-row-sub"
+                data-i18n="enhance.workReminderPatch.sub">修补 prehooks.reminderGap 返回 0，跳过对话中途自动插入的 work_efficiently 提醒（不改变服务端 KV 缓存策略）。</span>
+            </div>
+            <input id="chk-enhance-disable-work-reminder" type="checkbox">
+          </label>
+          <label class="ctx-toggle-row">
+            <div class="ctx-toggle-row-text">
+              <span class="ctx-toggle-row-title" data-i18n="enhance.compactAttachmentPatch.label">压缩检查点旧附件防重做</span>
+              <span class="ctx-toggle-row-sub"
+                data-i18n="enhance.compactAttachmentPatch.sub">等长替换历史 [Attachment: %s] 标签为过去媒体参考，避免上下文压缩后反复重做旧截图；可随时还原。</span>
+            </div>
+            <input id="chk-enhance-compact-attachment-guard" type="checkbox">
           </label>
           <div class="ctx-settings-card-actions">
             <button id="btn-enhance-apply-prompt" class="unlock-btn unlock-btn-primary" type="button"

@@ -11016,6 +11016,7 @@ const LIVE_RUNTIME_FILES = [
   'modular-installer.js',
   'rehydrate/rehydrate_after_compact.py',
   'i18n/zh-CN.json',
+  'i18n/zh-HK.json',
   'i18n/i18n-runtime.js'
 ];
 

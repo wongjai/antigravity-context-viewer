@@ -36,18 +36,22 @@ function resolveHostClientLanguageSignal() {
     const i18nCfg = (typeof window !== 'undefined' && window.__AGY_I18N_CONFIG__)
       || (typeof globalThis !== 'undefined' && globalThis.__AGY_I18N_CONFIG__);
     if (i18nCfg && typeof i18nCfg === 'object' && (typeof i18nCfg.enabled === 'boolean' || typeof i18nCfg.language === 'string')) {
-      return (i18nCfg.enabled === true && String(i18nCfg.language || '').trim().toLowerCase() !== 'en')
-        ? 'zh-CN'
-        : 'en';
+      const langStr = String(i18nCfg.language || '').trim().toLowerCase();
+      if (i18nCfg.enabled === true && langStr !== 'en') {
+        return (langStr === 'zh-hk' || langStr === 'zh-tw' || langStr.startsWith('zh-hant')) ? 'zh-TW' : 'zh-CN';
+      }
+      return 'en';
     }
   } catch { }
   try {
     const chCfg = (typeof window !== 'undefined' && window.__AGY_CHINESE_CONFIG__)
       || (typeof globalThis !== 'undefined' && globalThis.__AGY_CHINESE_CONFIG__);
     if (chCfg && typeof chCfg === 'object' && (typeof chCfg.enabled === 'boolean' || typeof chCfg.language === 'string')) {
-      return (chCfg.enabled === true && String(chCfg.language || '').trim().toLowerCase() !== 'en')
-        ? 'zh-CN'
-        : 'en';
+      const langStr = String(chCfg.language || '').trim().toLowerCase();
+      if (chCfg.enabled === true && langStr !== 'en') {
+        return (langStr === 'zh-hk' || langStr === 'zh-tw' || langStr.startsWith('zh-hant')) ? 'zh-TW' : 'zh-CN';
+      }
+      return 'en';
     }
   } catch { }
   try {
@@ -57,7 +61,7 @@ function resolveHostClientLanguageSignal() {
       (typeof docEl?.getAttribute === 'function' ? docEl.getAttribute('lang') : '') || docEl?.lang || ''
     ).trim().toLowerCase();
     if (rawDocLang) {
-      if (rawDocLang.startsWith('zh-tw') || rawDocLang.startsWith('zh-hant') || rawDocLang === 'tw') return 'zh-TW';
+      if (rawDocLang.startsWith('zh-hk') || rawDocLang.startsWith('zh-tw') || rawDocLang.startsWith('zh-hant') || rawDocLang === 'tw' || rawDocLang === 'hk') return 'zh-TW';
       if (rawDocLang.startsWith('zh')) return 'zh-CN';
       if (rawDocLang === 'en' || rawDocLang.startsWith('en-') || rawDocLang.startsWith('en_')) return 'en';
     }
@@ -76,7 +80,7 @@ function normalizePanelLanguage(lang) {
   const trimmed = lang.trim();
   if (VALID_PANEL_LANGUAGES.has(trimmed)) return trimmed;
   const lower = trimmed.toLowerCase();
-  if (lower === 'zh-tw' || lower === 'zh-hant' || lower === 'tw') return 'zh-TW';
+  if (lower === 'zh-hk' || lower === 'zh-tw' || lower === 'zh-hant' || lower === 'tw' || lower === 'hk') return 'zh-TW';
   if (lower === 'en' || lower.startsWith('en-')) return 'en';
   return 'zh-CN';
 }
@@ -116,7 +120,7 @@ const PANEL_I18N = {
   'badge.speed.aria': { 'zh-CN': '当前会话平均生成速度与耗时统计', 'zh-TW': '目前工作階段平均生成速度與耗時統計', en: 'Session average output speed and latency' },
   'badge.tokens.aria': { 'zh-CN': 'Token 用量一览', 'zh-TW': 'Token 用量總覽', en: 'Token usage overview' },
   'badge.cli.aria': { 'zh-CN': '启动 CLI', 'zh-TW': '啟動 CLI', en: 'Launch CLI' },
-  'badge.cli.title': { 'zh-CN': '一键启动 Antigravity CLI 终端并进入当前项目目录', 'zh-TW': '一鍵啟動 Antigravity CLI 終端機並進入目前專案目錄', en: 'Launch Antigravity CLI in the current workspace' },
+  'badge.cli.title': { 'zh-CN': '一键启动 Antigravity CLI 终端并进入当前项目目录', 'zh-TW': '一鍵啟動 Antigravity CLI 終端機並進入目前項目目錄', en: 'Launch Antigravity CLI in the current workspace' },
   'badge.overflow.aria': { 'zh-CN': '更多统计指标', 'zh-TW': '更多統計指標', en: 'More metrics' },
   'tip.title.default': { 'zh-CN': '上下文窗口：', 'zh-TW': 'Context 視窗：', en: 'Context window:' },
   'tip.pct.notReady': { 'zh-CN': '数据尚未就绪', 'zh-TW': '資料尚未就緒', en: 'Data not ready' },
@@ -345,7 +349,7 @@ const PANEL_I18N = {
   'models.credit.authorTitle': { 'zh-CN': '点击在系统默认浏览器中打开原作者帖子', 'zh-TW': '點擊在系統預設瀏覽器中開啟原作者文章', en: 'Open original post in default browser' },
   'models.credit.copy': { 'zh-CN': '📋 复制链接', 'zh-TW': '📋 複製連結', en: '📋 Copy Link' },
   'models.credit.copyTitle': { 'zh-CN': '复制原作者帖子链接', 'zh-TW': '複製原作者文章連結', en: 'Copy original post link' },
-  'models.credit.adapter': { 'zh-CN': '本项目负责 Node.js 适配与集成', 'zh-TW': '本專案負責 Node.js 適配與整合', en: 'Node.js adaptation & integration by this project' },
+  'models.credit.adapter': { 'zh-CN': '本项目负责 Node.js 适配与集成', 'zh-TW': '本項目負責 Node.js 適配與整合', en: 'Node.js adaptation & integration by this project' },
 
   // 状态与反馈通用
   'status.savedDefault': { 'zh-CN': '未单独设置 · 使用默认', 'zh-TW': '未單獨設定 · 使用預設', en: 'Default' },
@@ -460,7 +464,7 @@ const PANEL_I18N = {
   'speed.rank.colModel': { 'zh-CN': '模型规格与配置', 'zh-TW': '模型規格與設定', en: 'Model & config' },
   'speed.rank.colDist': { 'zh-CN': '吞吐速度分布 · tok/s', 'zh-TW': '吞吐速度分布 · tok/s', en: 'Throughput · tok/s' },
   'speed.rank.colMetric': { 'zh-CN': '核心实测指标 · 中位数', 'zh-TW': '核心實測指標 · 中位數', en: 'Core metrics · median' },
-  'speed.rank.note': { 'zh-CN': '速率仅统计有效 Streaming 生成周期 · 已剔除首次网络握手耗时', 'zh-TW': '速率僅統計有效 Streaming 生成週期 · 已剔除首次網路握手耗時', en: 'Rate counts valid streaming cycles only · first handshake excluded' },
+  'speed.rank.note': { 'zh-CN': '速率仅统计有效 Streaming 生成周期 · 已剔除首次网络握手耗时', 'zh-TW': '速率僅統計有效 Streaming 生成週期 · 已剔除首次網絡握手耗時', en: 'Rate counts valid streaming cycles only · first handshake excluded' },
   'speed.rank.export': { 'zh-CN': '导出 CSV', 'zh-TW': '匯出 CSV', en: 'Export CSV' },
   'speed.rank.exportOk': { 'zh-CN': '已导出 {n} 行', 'zh-TW': '已匯出 {n} 行', en: 'Exported {n} rows' },
   'speed.rank.reset': { 'zh-CN': '重置筛选', 'zh-TW': '重置篩選', en: 'Reset filters' },
@@ -484,7 +488,7 @@ const PANEL_I18N = {
 
   // 齿轮设置页
   'settings.back': { 'zh-CN': '‹ 返回', 'zh-TW': '‹ 返回', en: '‹ Back' },
-  'settings.title': { 'zh-CN': '设置语言、网络代理与外观', 'zh-TW': '設定語言、網路代理與外觀', en: 'Settings: Language, Proxy & Appearance' },
+  'settings.title': { 'zh-CN': '设置语言、网络代理与外观', 'zh-TW': '設定語言、網絡代理與外觀', en: 'Settings: Language, Proxy & Appearance' },
   'settings.panelLang.title': { 'zh-CN': '🌐 Context Meter 插件面板语言', 'zh-TW': '🌐 Context Meter 外掛面板語言', en: '🌐 Context Meter Panel Language' },
   'settings.panelLang.aria': { 'zh-CN': '插件面板语言', 'zh-TW': '外掛面板語言', en: 'Panel language' },
   'settings.panelLang.desc': { 'zh-CN': '控制 Context Meter 面板、按钮、图表与提示文字. 切换立即生效并保存，重启后保留；不改写上下文长度，不触发重启.', 'zh-TW': '控制 Context Meter 面板、按鈕、圖表與提示文字. 切換立即生效並儲存，重啟後保留；不改寫上下文長度，不觸發重啟.', en: 'Controls Context Meter UI, charts, and messages. Applies and saves immediately without changing context limits or restarting.' },
@@ -493,10 +497,10 @@ const PANEL_I18N = {
   'settings.clientLang.title': { 'zh-CN': '🖥️ Antigravity 客户端界面语言', 'zh-TW': '🖥️ Antigravity 用戶端介面語言', en: '🖥️ Antigravity Client UI Language' },
   'settings.clientLang.aria': { 'zh-CN': '客户端界面语言', 'zh-TW': '用戶端介面語言', en: 'Client UI language' },
   'settings.clientLang.statusLabel': { 'zh-CN': '客户端当前语言与生效方式', 'zh-TW': '用戶端目前語言與生效方式', en: 'Client language status & apply behavior' },
-  'settings.clientLang.licenseNote': { 'zh-CN': '说明：此设置控制 Antigravity 客户端本身，与上方插件面板语言相互独立。切换客户端语言需重新安装/重启客户端后生效。由于上游客户端繁體中文词典（qqxpee/antigravity2-cn）未声明开源许可证，暂未内置客户端繁體中文选项。', 'zh-TW': '說明：此設定控制 Antigravity 用戶端本身，與上方外掛面板語言相互獨立。切換用戶端語言需重新安裝／重新啟動用戶端後生效。由於上游用戶端繁體中文詞典（qqxpee/antigravity2-cn）未聲明開源授權，暫未內建用戶端繁體中文選項。', en: 'Note: Controls Antigravity itself, independent from Panel Language. Changing client language requires reinstalling/restarting Antigravity. Traditional Chinese client dicts (upstream qqxpee/antigravity2-cn) have no declared license and are not bundled.' },
+  'settings.clientLang.licenseNote': { 'zh-CN': '说明：此设置控制 Antigravity 客户端本身，与上方插件面板语言相互独立。切换客户端语言需重新安装/重启或通过 watch 模式热生效。繁體中文（香港）词典由 MIT 开源协议的 zh-CN.json 转换而来（不使用未声明开源许可证的 qqxpee/antigravity2-cn）。', 'zh-TW': '說明：此設定控制 Antigravity 用戶端本身，與上方外掛面板語言相互獨立。切換用戶端語言需重新啟動用戶端或透過 watch 模式熱生效。繁體中文（香港）詞典由 MIT 開源授權的 zh-CN.json 轉換而來（不使用未聲明開源授權的 qqxpee/antigravity2-cn）。', en: 'Note: Controls Antigravity itself, independent from Panel Language. Changing client language requires restarting Antigravity or running watch mode. zh-HK is derived from MIT-licensed zh-CN.json (without unlicensed qqxpee/antigravity2-cn).' },
   'settings.clientLang.sourceLabel': { 'zh-CN': '汉化方案来源：', 'zh-TW': '中文化方案來源：', en: 'Localization source:' },
   'settings.clientLang.sourceValue': { 'zh-CN': 'AntigravityChinese (开源社区贡献)', 'zh-TW': 'AntigravityChinese（開源社群貢獻）', en: 'AntigravityChinese (Community)' },
-  'settings.proxy.title': { 'zh-CN': '🌐 免 TUN 网络直连与本地代理', 'zh-TW': '🌐 免 TUN 網路直連與本機代理', en: '🌐 TUN-free Local Proxy' },
+  'settings.proxy.title': { 'zh-CN': '🌐 免 TUN 网络直连与本地代理', 'zh-TW': '🌐 免 TUN 網絡直連與本機代理', en: '🌐 TUN-free Local Proxy' },
   'settings.proxy.statusLabel': { 'zh-CN': '代理直连配置与状态', 'zh-TW': '代理直連設定與狀態', en: 'Proxy configuration & status' },
   'settings.proxy.urlLabel': { 'zh-CN': '本地代理地址，如 http://127.0.0.1:7897：', 'zh-TW': '本機代理位址，如 http://127.0.0.1:7897：', en: 'Local proxy URL, e.g. http://127.0.0.1:7897:' },
   'settings.proxy.bypassLabel': { 'zh-CN': '绕过代理列表 NO_PROXY：', 'zh-TW': '略過代理清單 NO_PROXY：', en: 'Bypass list NO_PROXY:' },
@@ -577,7 +581,7 @@ const PANEL_I18N = {
   'reqLog.status.exceeded': { 'zh-CN': '超限', 'zh-TW': '超限', en: 'Exceeded' },
   'reqLog.status.rateLimited': { 'zh-CN': '限流', 'zh-TW': '限流', en: 'Rate Limited' },
   'reqLog.status.quotaExhausted': { 'zh-CN': '额度耗尽', 'zh-TW': '額度耗盡', en: 'Quota Out' },
-  'reqLog.status.network': { 'zh-CN': '网络异常', 'zh-TW': '網路異常', en: 'Network' },
+  'reqLog.status.network': { 'zh-CN': '网络异常', 'zh-TW': '網絡異常', en: 'Network' },
   'reqLog.status.authError': { 'zh-CN': '鉴权失败', 'zh-TW': '驗證失敗', en: 'Auth Error' },
   'reqLog.status.canceled': { 'zh-CN': '已取消', 'zh-TW': '已取消', en: 'Canceled' },
   'reqLog.empty': { 'zh-CN': '当前筛选条件下暂无请求记录', 'zh-TW': '目前篩選條件下尚無請求紀錄', en: 'No request records match current filter' },
@@ -654,7 +658,7 @@ const PANEL_I18N = {
   'composer.runtime.reason.retrying': { 'zh-CN': '自动重试中', 'zh-TW': '自動重試中', en: 'Retrying' },
   'composer.runtime.reason.reconnecting': { 'zh-CN': '连接抖动', 'zh-TW': '連線抖動', en: 'Reconnecting' },
   'composer.runtime.reason.disconnected': { 'zh-CN': '连接断开', 'zh-TW': '連線中斷', en: 'Disconnected' },
-  'composer.runtime.reason.offline': { 'zh-CN': '网络离线', 'zh-TW': '網路離線', en: 'Offline' },
+  'composer.runtime.reason.offline': { 'zh-CN': '网络离线', 'zh-TW': '網絡離線', en: 'Offline' },
   'composer.runtime.reason.request_error': { 'zh-CN': '请求异常', 'zh-TW': '請求異常', en: 'Request error' },
   'composer.card.contextTooltip': { 'zh-CN': '已用 {used} / 上限 {limit} · 剩余 {remaining}', 'zh-TW': '已用 {used} / 上限 {limit} · 剩餘 {remaining}', en: 'Used {used} / Limit {limit} · Remaining {remaining}' },
   'composer.speedAria': { 'zh-CN': '速度与轮次详情', 'zh-TW': '速度與輪次詳情', en: 'Speed & turn details' },
@@ -1003,7 +1007,7 @@ const PANEL_I18N = {
   'settings.palette.label': { 'zh-CN': '主题配色与外观定制', 'zh-TW': '主題配色與外觀自訂', en: 'Theme colors & appearance' },
   'settings.palette.desc': { 'zh-CN': '打开调色面板调整主色调、面板明暗与图表色阶.', 'zh-TW': '開啟調色面板調整主色調、面板明暗與圖表色階.', en: 'Open the palette to tune accent color, panel tone and chart scale.' },
   'settings.palette.openBtn': { 'zh-CN': '🎨 调色与外观', 'zh-TW': '🎨 調色與外觀', en: '🎨 Colors & Theme' },
-  'settings.aboutUpdate.title': { 'zh-CN': '🔄 版本更新与项目链接', 'zh-TW': '🔄 版本更新與專案連結', en: '🔄 Updates & Project Links' },
+  'settings.aboutUpdate.title': { 'zh-CN': '🔄 版本更新与项目链接', 'zh-TW': '🔄 版本更新與項目連結', en: '🔄 Updates & Project Links' },
   'settings.aboutUpdate.channelTitle': { 'zh-CN': '🔄 版本更新通道与设置', 'zh-TW': '🔄 版本更新通道與設定', en: '🔄 Update Channel & Preferences' },
   'settings.aboutUpdate.checkBtn': { 'zh-CN': '检查插件更新', 'zh-TW': '檢查外掛更新', en: 'Check Updates' },
   'settings.aboutUpdate.githubBtn': { 'zh-CN': '打开 GitHub 仓库', 'zh-TW': '開啟 GitHub 儲存庫', en: 'GitHub Repo' },
@@ -1048,17 +1052,17 @@ const PANEL_I18N = {
   'mod.zh.badgeRestartEn': { 'zh-CN': '⏳ 需重启恢复英文', 'zh-TW': '⏳ 需重啟恢復英文', en: '⏳ Restart for English' },
   'mod.zh.badgeOffReady': { 'zh-CN': '⚪ 已关闭 (官方英文)', 'zh-TW': '⚪ 已關閉 (官方英文)', en: '⚪ English (Active)' },
   'mod.zh.badgeNotInstalled': { 'zh-CN': '⚪ 官方英文 (未注入汉化)', 'zh-TW': '⚪ 官方英文 (未注入中文化)', en: '⚪ English (Default)' },
-  'mod.zh.badgeActive': { 'zh-CN': '🟢 已翻译生效', 'zh-TW': '🟢 已翻譯生效', en: '🟢 zh-CN Active' },
+  'mod.zh.badgeActive': { 'zh-CN': '🟢 已翻译生效', 'zh-TW': '🟢 已翻譯生效', en: '🟢 Localization Active' },
   'mod.zh.badgeNotInjected': { 'zh-CN': '⚠️ 磁盘未注入', 'zh-TW': '⚠️ 磁碟未注入', en: '⚠️ Not Injected' },
   'mod.zh.badgePendingRestart': { 'zh-CN': '⏳ 待重启客户端生效', 'zh-TW': '⏳ 待重啟用戶端生效', en: '⏳ Restart Required' },
   'mod.zh.descRestartEn': { 'zh-CN': '已切换为官方英文；当前界面仍保留已加载的中文 DOM 缓存，需完全退出并重新打开 Antigravity 客户端后彻底生效。', 'zh-TW': '已切換為官方英文；目前介面仍保留已載入的中文 DOM 快取，需完全結束並重新開啟 Antigravity 用戶端後徹底生效。', en: 'Switched to English; current UI still retains loaded Chinese DOM cache. Fully quit and reopen Antigravity to apply.' },
-  'mod.zh.descOffReady': { 'zh-CN': '客户端当前保持官方原生英文（磁盘已具备简体中文资源与配置门禁，切换为简体中文并重启即可生效）。', 'zh-TW': '用戶端目前保持官方原生英文（磁碟已具備簡體中文資源與設定門禁，切換為簡體中文並重啟即可生效）。', en: 'Client is running native English (zh-CN resources are staged on disk; switch to zh-CN and restart to apply).' },
+  'mod.zh.descOffReady': { 'zh-CN': '客户端当前保持官方原生英文（磁盘已具备中文资源与配置门禁，切换为简体/香港繁体并重启即可生效）。', 'zh-TW': '用戶端目前保持官方原生英文（磁碟已具備中文資源與設定門禁，切換為簡體中文或繁體中文（香港）並重啟即可生效）。', en: 'Client is running native English (zh-CN / zh-HK resources are ready; switch and restart or use watch mode to apply).' },
   'mod.zh.descOffNotInstalled': { 'zh-CN': '客户端汉化处于未安装状态，保持官方原生英文界面。', 'zh-TW': '用戶端中文化處於未安裝狀態，保持官方原生英文介面。', en: 'Client localization is not installed; running native English.' },
-  'mod.zh.descActive': { 'zh-CN': '客户端简体中文运行中：DOM 监听器正常工作，左侧边栏与核心菜单已翻译。', 'zh-TW': '用戶端簡體中文執行中：DOM 監聽器正常運作，左側邊欄與核心選單已翻譯。', en: 'Client zh-CN localization is active.' },
-  'mod.zh.descNeedInject': { 'zh-CN': '配置已开启简体中文，但当前磁盘 ASAR 未注入汉化资源；需退出客户端后通过命令行运行 node cli.js chinese:enable 完成注入。', 'zh-TW': '設定已開啟簡體中文，但目前磁碟 ASAR 未注入中文化資源；需結束用戶端後執行 node cli.js chinese:enable 完成注入。', en: 'zh-CN is enabled in config, but ASAR lacks localization injection. Quit Antigravity and run: node cli.js chinese:enable' },
-  'mod.zh.descPendingRestart': { 'zh-CN': '简体中文代码已注入且配置已开启；需完全退出并重新打开 Antigravity 客户端加载生效。', 'zh-TW': '簡體中文程式碼已注入且設定已開啟；需完全結束並重新開啟 Antigravity 用戶端載入生效。', en: 'zh-CN localization is injected and enabled; quit and reopen Antigravity to take effect.' },
-  'mod.zh.descPartialInject': { 'zh-CN': '磁盘 ASAR 仅包含部分汉化代码但资源或门禁不完整（{reason}）；请彻底退出 Antigravity 后，在安装包目录运行 install.bat（macOS/Linux 执行 node cli.js chinese:enable）补装。', 'zh-TW': '磁碟 ASAR 僅包含部分漢化程式碼但資源或門禁不完整（{reason}）；請徹底結束 Antigravity 後，在安裝包目錄執行 install.bat（macOS/Linux 執行 node cli.js chinese:enable）補裝。', en: 'Localization module in app.asar is incomplete ({reason}). Fully quit Antigravity and run install.bat (or node cli.js chinese:enable on macOS/Linux) from the package directory.' },
-  'mod.zh.savedEnableRestart': { 'zh-CN': '✔ 已开启客户端简体中文并保存配置，完全退出并重启 Antigravity 后生效。', 'zh-TW': '✔ 已開啟用戶端簡體中文並儲存設定，完全結束並重啟 Antigravity 後生效。', en: '✔ Simplified Chinese saved; quit and restart Antigravity to apply.' },
+  'mod.zh.descActive': { 'zh-CN': '客户端中文翻译运行中：DOM 监听器正常工作，左侧边栏与核心菜单已翻译。', 'zh-TW': '用戶端中文翻譯執行中：DOM 監聽器正常運作，左側邊欄與核心選單已翻譯。', en: 'Client Chinese localization is active.' },
+  'mod.zh.descNeedInject': { 'zh-CN': '配置已开启中文界面，但当前磁盘 ASAR 未注入汉化资源；可退出客户端后运行 node cli.js chinese:enable，或使用免改盘 node cli.js watch --lang zh-HK。', 'zh-TW': '設定已開啟中文介面，但目前磁碟 ASAR 未注入中文化資源；可結束用戶端後執行 node cli.js chinese:enable，或改用免改盤 node cli.js watch --lang zh-HK。', en: 'Chinese UI is enabled in config, but ASAR lacks localization injection. Run node cli.js chinese:enable or use node cli.js watch --lang zh-HK.' },
+  'mod.zh.descPendingRestart': { 'zh-CN': '中文翻译代码已注入且配置已开启；需完全退出并重新打开 Antigravity 客户端加载生效。', 'zh-TW': '中文翻譯程式碼已注入且設定已開啟；需完全結束並重新開啟 Antigravity 用戶端載入生效。', en: 'Localization is injected and enabled; quit and reopen Antigravity to take effect.' },
+  'mod.zh.descPartialInject': { 'zh-CN': '磁盘 ASAR 仅包含部分汉化代码但资源或门禁不完整（{reason}）；请彻底退出 Antigravity 后，在安装包目录运行 install.bat（macOS/Linux 执行 node cli.js chinese:enable）补装。', 'zh-TW': '磁碟 ASAR 僅包含部分中文化程式碼但資源或門禁不完整（{reason}）；請徹底結束 Antigravity 後，在安裝包目錄執行 install.bat（macOS/Linux 執行 node cli.js chinese:enable）補裝。', en: 'Localization module in app.asar is incomplete ({reason}). Fully quit Antigravity and run install.bat (or node cli.js chinese:enable on macOS/Linux) from the package directory.' },
+  'mod.zh.savedEnableRestart': { 'zh-CN': '✔ 已开启客户端中文并保存配置，完全退出并重启 Antigravity 后生效（或由 watch 自动热更新）。', 'zh-TW': '✔ 已開啟用戶端中文並儲存設定，完全結束並重啟 Antigravity 後生效（或由 watch 自動熱更新）。', en: '✔ Chinese UI saved; quit and restart Antigravity to apply (or let watch sync it).' },
   'mod.zh.savedDisableRestart': { 'zh-CN': '✔ 已切换为官方英文并保存配置，完全退出并重启 Antigravity 后恢复英文。', 'zh-TW': '✔ 已切換為官方英文並儲存設定，完全結束並重啟 Antigravity 後恢復英文。', en: '✔ Native English saved; quit and restart Antigravity to restore English.' },
   'mod.zh.btnDisable': { 'zh-CN': '应用并重启', 'zh-TW': '套用並重啟', en: 'Apply & Restart' },
   'mod.zh.btnEnable': { 'zh-CN': '应用并重启', 'zh-TW': '套用並重啟', en: 'Apply & Restart' },
@@ -1071,10 +1075,10 @@ const PANEL_I18N = {
   'mod.proxy.badgeOk': { 'zh-CN': '🟢 直连已配置', 'zh-TW': '🟢 直連已設定', en: '🟢 Configured' },
   'mod.proxy.badgeNotInjected': { 'zh-CN': '⚠️ 磁盘未注入', 'zh-TW': '⚠️ 磁碟未注入', en: '⚠️ Not Injected' },
   'mod.proxy.badgeOff': { 'zh-CN': '⚪ 未启用', 'zh-TW': '⚪ 未啟用', en: '⚪ Disabled' },
-  'mod.proxy.descOn': { 'zh-CN': '已启用本地网络直连（代理: {url}）。注意：模型请求连通性待实际在线对话验证，未验证前不代表公网直连必定成功。', 'zh-TW': '已啟用本機網路直連（代理: {url}）。注意：模型請求連通性待實際線上對話驗證。', en: 'Local proxy enabled ({url}). Connectivity should be verified with a live chat request.' },
+  'mod.proxy.descOn': { 'zh-CN': '已启用本地网络直连（代理: {url}）。注意：模型请求连通性待实际在线对话验证，未验证前不代表公网直连必定成功。', 'zh-TW': '已啟用本機網絡直連（代理: {url}）。注意：模型請求連通性待實際線上對話驗證。', en: 'Local proxy enabled ({url}). Connectivity should be verified with a live chat request.' },
   'mod.proxy.descNeedInject': { 'zh-CN': '配置已开启代理，但当前磁盘 ASAR 未注入代理拦截逻辑；需退出客户端后通过命令行运行 node cli.js proxy:enable 完成注入。', 'zh-TW': '設定已開啟代理，但目前磁碟 ASAR 未注入代理攔截邏輯；需結束用戶端後執行 node cli.js proxy:enable 完成注入。', en: 'Proxy enabled in config, but ASAR lacks proxy hook. Quit Antigravity and run: node cli.js proxy:enable' },
   'mod.proxy.descPartialInject': { 'zh-CN': '磁盘 ASAR 代理拦截组件不完整（{reason}）；请彻底退出 Antigravity 后，在安装包目录运行 install.bat（macOS/Linux 执行 node cli.js proxy:enable）补装。', 'zh-TW': '磁碟 ASAR 代理攔截元件不完整（{reason}）；請徹底結束 Antigravity 後，在安裝包目錄執行 install.bat（macOS/Linux 執行 node cli.js proxy:enable）補裝。', en: 'Proxy hook in app.asar is incomplete ({reason}). Fully quit Antigravity and run install.bat (or node cli.js proxy:enable on macOS/Linux) from the package directory.' },
-  'mod.proxy.descOff': { 'zh-CN': '未启用本地网络直连，网络请求跟随系统默认/TUN 设置。', 'zh-TW': '未啟用本機網路直連，網路請求跟隨系統預設/TUN 設定。', en: 'Local proxy disabled; requests follow system/TUN settings.' },
+  'mod.proxy.descOff': { 'zh-CN': '未启用本地网络直连，网络请求跟随系统默认/TUN 设置。', 'zh-TW': '未啟用本機網絡直連，網絡請求跟隨系統預設/TUN 設定。', en: 'Local proxy disabled; requests follow system/TUN settings.' },
   'mod.proxy.btnDisable': { 'zh-CN': '关闭免 TUN 直连', 'zh-TW': '關閉免 TUN 直連', en: 'Disable Local Proxy' },
   'mod.proxy.btnEnable': { 'zh-CN': '开启免 TUN 直连', 'zh-TW': '開啟免 TUN 直連', en: 'Enable Local Proxy' },
   'mod.proxy.switch': { 'zh-CN': '免 TUN 直连', 'zh-TW': '免 TUN 直連', en: 'Local proxy without TUN' },
@@ -1091,7 +1095,7 @@ const PANEL_I18N = {
   'mod.proxy.disabledPendingRestart': { 'zh-CN': '✔ 免 TUN 直连已关闭并保存，完全退出重启客户端后停止使用旧代理。', 'zh-TW': '✔ 免 TUN 直連已關閉並儲存，完全結束重啟用戶端後停止使用舊代理。', en: '✔ Local proxy disabled and saved; restart Antigravity to stop using the old proxy.' },
   'mod.proxy.disabledSaved': { 'zh-CN': '✔ 免 TUN 直连已关闭并保存。', 'zh-TW': '✔ 免 TUN 直連已關閉並儲存。', en: '✔ Local proxy disabled and saved.' },
   'mod.proxy.testing': { 'zh-CN': '正在测试…', 'zh-TW': '正在測試…', en: 'Testing…' },
-  'mod.proxy.testingDetail': { 'zh-CN': '正在发起本地与网络连通性测试…', 'zh-TW': '正在發起本機與網路連通性測試…', en: 'Testing local port and internet reachability…' },
+  'mod.proxy.testingDetail': { 'zh-CN': '正在发起本地与网络连通性测试…', 'zh-TW': '正在發起本機與網絡連通性測試…', en: 'Testing local port and internet reachability…' },
 
   // 模型卡片与列表细节
   'models.list.currentTag': { 'zh-CN': '当前', 'zh-TW': '目前', en: 'Current' },
@@ -1213,8 +1217,8 @@ const PANEL_I18N = {
   'update.failedTitle': { 'zh-CN': '⚠️ 检查更新失败', 'zh-TW': '⚠️ 檢查更新失敗', en: '⚠️ Update Check Failed' },
   'update.failedVer': { 'zh-CN': '{ver} (检查失败)', 'zh-TW': '{ver} (檢查失敗)', en: '{ver} (Check failed)' },
   'update.failedFetch': { 'zh-CN': '未能获取有效的版本数据', 'zh-TW': '未能取得有效的版本資料', en: 'Failed to retrieve valid release metadata' },
-  'update.failedBody': { 'zh-CN': '检查更新失败: {err}。请检查网络代理设置或前往 GitHub 查看。', 'zh-TW': '檢查更新失敗: {err}。請檢查網路代理設定或前往 GitHub 檢視。', en: 'Update check failed: {err}. Please check your proxy or visit GitHub.' },
-  'update.failedNetBody': { 'zh-CN': '检查更新失败: {err}。请检查网络连接或稍后重试。', 'zh-TW': '檢查更新失敗: {err}。請檢查網路連線或稍後重試。', en: 'Update check failed: {err}. Please check your network and try again.' },
+  'update.failedBody': { 'zh-CN': '检查更新失败: {err}。请检查网络代理设置或前往 GitHub 查看。', 'zh-TW': '檢查更新失敗: {err}。請檢查網絡代理設定或前往 GitHub 檢視。', en: 'Update check failed: {err}. Please check your proxy or visit GitHub.' },
+  'update.failedNetBody': { 'zh-CN': '检查更新失败: {err}。请检查网络连接或稍后重试。', 'zh-TW': '檢查更新失敗: {err}。請檢查網絡連線或稍後重試。', en: 'Update check failed: {err}. Please check your network and try again.' },
   'update.foundTitle': { 'zh-CN': '🚀 发现新版本', 'zh-TW': '🚀 發現新版本', en: '🚀 Update Available' },
   'update.foundBody': { 'zh-CN': '发现新版本 {ver}！\n\n更新说明：\n{notes}', 'zh-TW': '發現新版本 {ver}！\n\n更新說明：\n{notes}', en: 'Version {ver} is available!\n\nRelease notes:\n{notes}' },
   'update.defaultNotes': { 'zh-CN': '性能优化与体验改进', 'zh-TW': '效能最佳化與體驗改進', en: 'Performance and usability improvements' },
@@ -1275,7 +1279,7 @@ const PANEL_I18N = {
   'tech.modelPlaceholder': { 'zh-CN': '模型标识：{id}', 'zh-TW': '模型識別：{id}', en: 'Model ID: {id}' },
   'tech.modelMissing': { 'zh-CN': '未返回模型信息', 'zh-TW': '未回傳模型資訊', en: 'No model info returned' },
   'tech.req.exceeded': { 'zh-CN': '输入超限（已失败）', 'zh-TW': '輸入超限（已失敗）', en: 'Input limit exceeded (failed)' },
-  'tech.req.network': { 'zh-CN': '网络故障（非超限）', 'zh-TW': '網路故障（非超限）', en: 'Network error (not overflow)' },
+  'tech.req.network': { 'zh-CN': '网络故障（非超限）', 'zh-TW': '網絡故障（非超限）', en: 'Network error (not overflow)' },
   'tech.req.failed': { 'zh-CN': '已失败', 'zh-TW': '已失敗', en: 'Failed' },
   'tech.req.reported': { 'zh-CN': '已返回实际统计', 'zh-TW': '已回傳實際統計', en: 'Actual stats returned' },
   'tech.req.compacting': { 'zh-CN': '正在压缩上下文…', 'zh-TW': '正在壓縮上下文…', en: 'Compacting context…' },
@@ -1590,14 +1594,14 @@ const PANEL_I18N = {
   'diag.rate.status': { 'zh-CN': '请求频率限制：请求过于频繁，触发服务端限制（429）{retry}。稍候重试即可恢复。', 'zh-TW': '請求頻率限制：請求過於頻繁，觸發伺服器端限制（429）{retry}。稍候重試即可恢復。', en: 'Rate limited (429){retry}. Wait and retry.' },
   'diag.rate.takeaway': { 'zh-CN': '⚠ 触发服务端请求频率限制（HTTP 429）{retry}，短时间内发送请求过多，稍候重试即可恢复。', 'zh-TW': '⚠ 觸發伺服器端請求頻率限制（HTTP 429）{retry}，短時間內發送請求過多，稍候重試即可恢復。', en: '⚠ HTTP 429 rate limit{retry}. Wait briefly and retry.' },
   'diag.net.defDiag': { 'zh-CN': '连接中断或超时', 'zh-TW': '連線中斷或逾時', en: 'Connection dropped or timed out' },
-  'diag.net.badge': { 'zh-CN': '网络', 'zh-TW': '網路', en: 'Network' },
-  'diag.net.amount': { 'zh-CN': '网络故障', 'zh-TW': '網路故障', en: 'Network Error' },
-  'diag.net.hover': { 'zh-CN': ' · 连接异常，请检查网络', 'zh-TW': ' · 連線異常，請檢查網路', en: ' · Connection error, check network' },
-  'diag.net.tipTitle': { 'zh-CN': '网络连接（连接故障）：', 'zh-TW': '網路連線（連線故障）：', en: 'Network (Connection Failed):' },
-  'diag.net.tipPct': { 'zh-CN': '网络连接失败或超时', 'zh-TW': '網路連線失敗或逾時', en: 'Connection failed or timed out' },
-  'diag.net.tipDetail': { 'zh-CN': '连接异常（{diag}）。请检查本地网络代理与连接', 'zh-TW': '連線異常（{diag}）。請檢查本機網路代理與連線', en: 'Connection error ({diag}). Check proxy & network.' },
-  'diag.net.status': { 'zh-CN': '网络连接异常：{diag}。请检查本地网络代理与网络链路设置。', 'zh-TW': '網路連線異常：{diag}。請檢查本機網路代理與網路鏈路設定。', en: 'Network error: {diag}. Check local proxy and network settings.' },
-  'diag.net.takeaway': { 'zh-CN': '✖ 网络连接出现异常（{diag}）。请检查本地网络代理与链路状态。', 'zh-TW': '✖ 網路連線出現異常（{diag}）。請檢查本機網路代理與鏈路狀態。', en: '✖ Network error ({diag}). Check proxy and connection.' },
+  'diag.net.badge': { 'zh-CN': '网络', 'zh-TW': '網絡', en: 'Network' },
+  'diag.net.amount': { 'zh-CN': '网络故障', 'zh-TW': '網絡故障', en: 'Network Error' },
+  'diag.net.hover': { 'zh-CN': ' · 连接异常，请检查网络', 'zh-TW': ' · 連線異常，請檢查網絡', en: ' · Connection error, check network' },
+  'diag.net.tipTitle': { 'zh-CN': '网络连接（连接故障）：', 'zh-TW': '網絡連線（連線故障）：', en: 'Network (Connection Failed):' },
+  'diag.net.tipPct': { 'zh-CN': '网络连接失败或超时', 'zh-TW': '網絡連線失敗或逾時', en: 'Connection failed or timed out' },
+  'diag.net.tipDetail': { 'zh-CN': '连接异常（{diag}）。请检查本地网络代理与连接', 'zh-TW': '連線異常（{diag}）。請檢查本機網絡代理與連線', en: 'Connection error ({diag}). Check proxy & network.' },
+  'diag.net.status': { 'zh-CN': '网络连接异常：{diag}。请检查本地网络代理与网络链路设置。', 'zh-TW': '網絡連線異常：{diag}。請檢查本機網絡代理與網絡鏈路設定。', en: 'Network error: {diag}. Check local proxy and network settings.' },
+  'diag.net.takeaway': { 'zh-CN': '✖ 网络连接出现异常（{diag}）。请检查本地网络代理与链路状态。', 'zh-TW': '✖ 網絡連線出現異常（{diag}）。請檢查本機網絡代理與鏈路狀態。', en: '✖ Network error ({diag}). Check proxy and connection.' },
   'diag.auth.badge': { 'zh-CN': '认证', 'zh-TW': '認證', en: 'Auth' },
   'diag.auth.amount': { 'zh-CN': '认证失败', 'zh-TW': '認證失敗', en: 'Auth Failed' },
   'diag.auth.keyBadge': { 'zh-CN': '认证异常', 'zh-TW': '認證異常', en: 'Auth Error' },
@@ -1706,7 +1710,7 @@ const PANEL_I18N = {
   'settings.proxy.checking': { 'zh-CN': '正在核对代理设置…', 'zh-TW': '正在核對代理設定…', en: 'Checking proxy settings…' },
   'settings.proxy.testBtn': { 'zh-CN': '🔍 测试代理连通性', 'zh-TW': '🔍 測試代理連通性', en: '🔍 Test Proxy Connectivity' },
   'settings.proxy.testing': { 'zh-CN': '正在测试…', 'zh-TW': '正在測試…', en: 'Testing…' },
-  'settings.proxy.testingDetail': { 'zh-CN': '正在发起本地与网络连通性测试…', 'zh-TW': '正在發起本機與網路連通性測試…', en: 'Running local & network connectivity test…' },
+  'settings.proxy.testingDetail': { 'zh-CN': '正在发起本地与网络连通性测试…', 'zh-TW': '正在發起本機與網絡連通性測試…', en: 'Running local & network connectivity test…' },
   'settings.proxy.testFail': { 'zh-CN': '❌ 测试失败: {err}', 'zh-TW': '❌ 測試失敗: {err}', en: '❌ Test failed: {err}' },
   'settings.proxy.testErr': { 'zh-CN': '❌ 测试异常: {err}', 'zh-TW': '❌ 測試異常: {err}', en: '❌ Test error: {err}' },
   'settings.proxy.enableBtn': { 'zh-CN': '开启免 TUN 直连', 'zh-TW': '開啟免 TUN 直連', en: 'Enable No-TUN Direct' },
@@ -1771,7 +1775,7 @@ const PANEL_I18N = {
   'enhance.restoreAll.btn': { 'zh-CN': '全部恢复官方默认…', 'zh-TW': '全部恢復官方預設…', en: 'Restore All to Stock…' },
   'enhance.confirm.go': { 'zh-CN': '确认执行', 'zh-TW': '確認執行', en: 'Confirm' },
   'enhance.confirm.presetSummary': { 'zh-CN': '即将执行以下已勾选项：{items}；未勾选项目保持不变。变更后可能需要重启语言服务或 Antigravity 客户端加载生效。', 'zh-TW': '即將執行以下已勾選項：{items}；未勾選項目維持不變。變更後可能需要重啟語言服務或 Antigravity 用戶端載入生效。', en: 'About to apply checked items: {items}; unchecked items stay untouched. A language server or client restart may be required.' },
-  'enhance.confirm.restoreSummary': { 'zh-CN': '「全部恢复官方默认」将还原以下 4 项：系统提示词(0档原版)、关闭中文会话标题、客户端英文界面及品牌(Antigravity)、宿主默认上下文行为。不会清除网络代理、面板语言及已保存的模型长度偏好。是否继续？', 'zh-TW': '「全部恢復官方預設」將還原以下 4 項：系統提示詞(0檔原版)、關閉中文工作階段標題、用戶端英文介面及品牌(Antigravity)、宿主預設上下文行為。不會清除網路代理、面板語言及已儲存的模型長度偏好。是否繼續？', en: '"Restore All to Stock" resets these 4 items: Tier 0 prompt, stock English titles, English host UI & brand (Antigravity), and native context behavior. Keeps proxy, panel language, and saved model preferences. Continue?' },
+  'enhance.confirm.restoreSummary': { 'zh-CN': '「全部恢复官方默认」将还原以下 4 项：系统提示词(0档原版)、关闭中文会话标题、客户端英文界面及品牌(Antigravity)、宿主默认上下文行为。不会清除网络代理、面板语言及已保存的模型长度偏好。是否继续？', 'zh-TW': '「全部恢復官方預設」將還原以下 4 項：系統提示詞(0檔原版)、關閉中文工作階段標題、用戶端英文介面及品牌(Antigravity)、宿主預設上下文行為。不會清除網絡代理、面板語言及已儲存的模型長度偏好。是否繼續？', en: '"Restore All to Stock" resets these 4 items: Tier 0 prompt, stock English titles, English host UI & brand (Antigravity), and native context behavior. Keeps proxy, panel language, and saved model preferences. Continue?' },
   'enhance.confirm.noneSelected': { 'zh-CN': '请至少勾选一项要应用的配置。', 'zh-TW': '請至少勾選一項要套用的設定。', en: 'Select at least one option first.' },
   'enhance.btn.restartLs': { 'zh-CN': '重启语言服务', 'zh-TW': '重啟語言服務', en: 'Restart Language Server' },
   'enhance.brand.label': { 'zh-CN': '左上角品牌文字显示（仅作用于左上角品牌位，不影响 Logo、菜单或代码）：', 'zh-TW': '左上角品牌文字顯示（僅作用於左上角品牌位，不影響 Logo、選單或程式碼）：', en: 'Header Brand Text (applies only to top-left brand slot; does not alter logo, menus, or code):' },
@@ -1834,6 +1838,10 @@ const PANEL_I18N = {
   'enhance.hallucinationNote': { 'zh-CN': '提示：规则档位通过调整本地提示词模板来引导 AI 行为，仅代表规则文本已写入磁盘程序。它不等于模型能力升级，亦无法确保模型绝对不犯错；高档位删减提示模板中的指引，不等于删除用户文件，实际表现需结合真实对话检验。', 'zh-TW': '提示：規則檔位透過調整本機提示詞範本來引導 AI 行為，僅代表規則文字已寫入磁碟程式。它不等於模型能力升級，亦無法確保模型絕對不出錯；高檔位刪減提示範本中的指引，不等於刪除使用者檔案，實際表現需結合真實對話檢驗。', en: 'Note: Rule tiers tune local prompt templates to guide AI behavior. This modifies text on disk; it does not upgrade underlying model intelligence or guarantee zero errors. Trimming guidance does not delete user files; live validation is recommended.' },
   'enhance.titlePatch.label': { 'zh-CN': '自动生成简短中文会话标题', 'zh-TW': '自動產生簡短中文工作階段標題', en: 'Generate concise Chinese chat titles' },
   'enhance.titlePatch.sub': { 'zh-CN': '修改对话总结指令为简体中文短标题（等长槽位替换，可随时恢复）', 'zh-TW': '修改對話總結指令為簡體中文短標題（等長槽位替換，可隨時恢復）', en: 'Fixed-length prompt slot update for concise Chinese titles (reversible)' },
+  'enhance.workReminderPatch.label': { 'zh-CN': '屏蔽周期性效率提醒注入', 'zh-TW': '封鎖週期性效率提醒注入', en: 'Suppress periodic work-efficiency reminder' },
+  'enhance.workReminderPatch.sub': { 'zh-CN': '修补 prehooks.reminderGap 返回 0，跳过对话中途插入的 work_efficiently 提醒（仅本地端行为，不影响服务端 KV 缓存淘汰）', 'zh-TW': '修補 prehooks.reminderGap 回傳 0，略過對話中途插入的 work_efficiently 提醒（僅本機行為，不影響伺服器端 KV 快取淘汰）', en: 'Patches prehooks.reminderGap to return 0 and skip mid-session work_efficiently reminders (client-side only; does not affect server-side KV cache eviction)' },
+  'enhance.compactAttachmentPatch.label': { 'zh-CN': '压缩检查点旧附件防重做', 'zh-TW': '壓縮檢查點舊附件防重做', en: 'Guard old compaction attachments' },
+  'enhance.compactAttachmentPatch.sub': { 'zh-CN': '等长替换压缩摘要中的 [Attachment: %s] 为过去媒体参考，降低压缩恢复后反复重做旧截图风险（可随时恢复）', 'zh-TW': '等長替換壓縮摘要中的 [Attachment: %s] 為過去媒體參考，降低壓縮恢復後反覆重做舊截圖風險（可隨時恢復）', en: 'Fixed-length replacement of [Attachment: %s] in compaction checkpoints as past media references (reversible)' },
   'enhance.btn.applyPrompt': { 'zh-CN': '应用提示词与标题设置', 'zh-TW': '套用提示詞與標題設定', en: 'Apply Prompt & Title Settings' },
   'enhance.btn.applyPromptBusy': { 'zh-CN': '正在写入提示词…', 'zh-TW': '正在寫入提示詞…', en: 'Writing prompt settings…' },
   'enhance.btn.applyPresetBusy': { 'zh-CN': '正在应用推荐配置…', 'zh-TW': '正在套用推薦設定…', en: 'Applying preset…' },
@@ -1841,7 +1849,7 @@ const PANEL_I18N = {
   'enhance.details.toggle': { 'zh-CN': '原理说明与贡献来源', 'zh-TW': '原理說明與貢獻來源', en: 'Technical Details & Credits' },
   'enhance.details.collapse': { 'zh-CN': '▲ 收起说明', 'zh-TW': '▲ 收起說明', en: '▲ Hide Details' },
   'enhance.details.body': { 'zh-CN': '所有提示词与中文标题改动均采用等长槽位替换并保留原版备份，不改变文件体积，不会静默覆盖原有上下文配置。防幻觉档位已在融合前移除与本机工具不符、固定知识截止日与强制配色规则。', 'zh-TW': '所有提示詞與中文標題變更皆採用等長槽位替換並保留原版備份，不改變檔案體積，不會靜默覆蓋原有上下文設定。防幻覺檔位已在融合前移除與本機工具不符、固定知識截止日與強制配色規則。', en: 'Prompt and title changes use fixed-length slot replacement with stock backups so file size never shifts and context settings stay separate.' },
-  'enhance.details.credit': { 'zh-CN': '增强与提示词档位思路源自开源贡献 PR #4 (Jia131313)，桌面端与 CLI 解锁逻辑融合自 PR #3 (anyu0804 / Linux.do @23375)，经本仓库适配器统一持久化链路与防幻觉契约。', 'zh-TW': '增強與提示詞檔位思路源自開源貢獻 PR #4 (Jia131313)，桌面端與 CLI 解鎖邏輯融合自 PR #3 (anyu0804 / Linux.do @23375)，經本專案適配器統一持久化鏈路與防幻覺契約。', en: 'Prompt tiers & enhance ideas adapted from PR #4 (Jia131313); context unlock adapted from PR #3 (anyu0804 / Linux.do @23375), unified in this project.' },
+  'enhance.details.credit': { 'zh-CN': '增强与提示词档位思路源自开源贡献 PR #4 (Jia131313)，桌面端与 CLI 解锁逻辑融合自 PR #3 (anyu0804 / Linux.do @23375)，经本仓库适配器统一持久化链路与防幻觉契约。', 'zh-TW': '增強與提示詞檔位思路源自開源貢獻 PR #4 (Jia131313)，桌面端與 CLI 解鎖邏輯融合自 PR #3 (anyu0804 / Linux.do @23375)，經本項目適配器統一持久化鏈路與防幻覺契約。', en: 'Prompt tiers & enhance ideas adapted from PR #4 (Jia131313); context unlock adapted from PR #3 (anyu0804 / Linux.do @23375), unified in this project.' },
   'enhance.status.unread': { 'zh-CN': '未读取', 'zh-TW': '未讀取', en: 'Unread' },
   'enhance.status.unsupportedPlatform': { 'zh-CN': '当前平台不支持', 'zh-TW': '目前平台不支援', en: 'Unsupported Platform' },
   'enhance.status.pendingRestartLs': { 'zh-CN': '已写入 · 待重启语言服务', 'zh-TW': '已寫入 · 待重啟語言服務', en: 'Written · LS Restart Needed' },
@@ -1929,7 +1937,7 @@ const PANEL_I18N = {
   'rehydrate.result.fail': { 'zh-CN': '操作失败：{err}', 'zh-TW': '操作失敗：{err}', en: 'Operation failed: {err}' },
   'rehydrate.result.noBridge': { 'zh-CN': '当前预览模式未连接到本机配置桥接，可通过 node cli.js rehydrate-status 或 rehydrate:enable 管理。', 'zh-TW': '目前預覽模式未連線到本機設定橋接，可透過 node cli.js rehydrate-status 或 rehydrate:enable 管理。', en: 'Local config bridge unavailable in this mode. Manage via `node cli.js rehydrate-status` or `rehydrate:enable`.' },
   'rehydrate.err.noPython310': { 'zh-CN': '未检测到 Python 3.10+ 运行环境，请先安装 Python 3.10 或更高版本后再开启。', 'zh-TW': '未偵測到 Python 3.10+ 執行環境，請先安裝 Python 3.10 或更高版本後再開啟。', en: 'Python 3.10+ runtime not found. Please install Python 3.10+ before enabling.' },
-  'rehydrate.err.installPythonFailed': { 'zh-CN': '自动安装 Python 3.10+ 失败，请检查网络连接或代理设置后重试，或手动安装 Python 3.10+。', 'zh-TW': '自動安裝 Python 3.10+ 失敗，請檢查網路連線或代理設定後重試，或手動安裝 Python 3.10+。', en: 'Automatic Python 3.10+ installation failed. Check your network/proxy and retry, or install Python 3.10+ manually.' },
+  'rehydrate.err.installPythonFailed': { 'zh-CN': '自动安装 Python 3.10+ 失败，请检查网络连接或代理设置后重试，或手动安装 Python 3.10+。', 'zh-TW': '自動安裝 Python 3.10+ 失敗，請檢查網絡連線或代理設定後重試，或手動安裝 Python 3.10+。', en: 'Automatic Python 3.10+ installation failed. Check your network/proxy and retry, or install Python 3.10+ manually.' },
   'rehydrate.err.corruptHooksJson': { 'zh-CN': '~/.gemini/config/hooks.json 格式损坏或非合法 JSON 对象，为保护已有配置已中止写入。', 'zh-TW': '~/.gemini/config/hooks.json 格式損壞或非合法 JSON 物件，為保護既有設定已中止寫入。', en: '~/.gemini/config/hooks.json is malformed or not a JSON object; write aborted safely to protect existing configs.' },
   'rehydrate.err.corruptModulesJson': { 'zh-CN': '插件配置文件 modules.json 已损坏，为避免重置其他设置已中止操作；请先修复或清理损坏的配置文件。', 'zh-TW': '外掛設定檔 modules.json 已損壞，為避免重設其他設定已中止操作；請先修復或清理損壞的設定檔。', en: 'Plugin config modules.json is corrupted; operation aborted to avoid resetting other settings. Repair or remove the corrupted config file first.' },
   'rehydrate.err.symlinkBlocked': { 'zh-CN': '检测到 ~/.gemini/config 目录或目标文件为符号链接，出于安全考虑已拒绝读写。', 'zh-TW': '偵測到 ~/.gemini/config 目錄或目標檔案為符號連結，出於安全考量已拒絕讀寫。', en: 'Symlink detected in ~/.gemini/config or target files; read/write blocked for safety.' },
@@ -1953,7 +1961,7 @@ const PANEL_I18N = {
   'cp.copyRgb': { 'zh-CN': '复制 RGB', 'zh-TW': '複製 RGB', en: 'Copy RGB' },
   'cp.hslAria': { 'zh-CN': 'HSL 色值', 'zh-TW': 'HSL 色值', en: 'HSL value' },
   'cp.copyHsl': { 'zh-CN': '复制 HSL', 'zh-TW': '複製 HSL', en: 'Copy HSL' },
-  'update.dialogAria': { 'zh-CN': '软件更新', 'zh-TW': '軟體更新', en: 'Software Update' },
+  'update.dialogAria': { 'zh-CN': '软件更新', 'zh-TW': '軟件更新', en: 'Software Update' },
 
   // 订阅表单、自定义日期选择器与热力图补充
   'plan.country.title': { 'zh-CN': '仅作为本地显示记录 · 不修改实际 Google 账号', 'zh-TW': '僅作為本機顯示記錄 · 不修改實際 Google 帳號', en: 'Local display record only · does not change your Google account' },
@@ -2582,7 +2590,7 @@ const PANEL_I18N = {
   'ns.group.accounts': { 'zh-CN': '多账号与阈值自动切号', 'zh-TW': '多帳號與閾值自動切號', en: 'Accounts & Auto-Switch' },
   'ns.group.i18n': { 'zh-CN': '客户端界面语言与品牌', 'zh-TW': '用戶端介面語言與品牌', en: 'Client Language & Brand' },
   'ns.group.enhance': { 'zh-CN': '压缩恢复与回答规则', 'zh-TW': '壓縮恢復與回答規則', en: 'Compaction Recovery & Rules' },
-  'ns.group.proxy': { 'zh-CN': '免 TUN 代理与网络', 'zh-TW': '免 TUN 代理與網路', en: 'No-TUN Proxy & Network' },
+  'ns.group.proxy': { 'zh-CN': '免 TUN 代理与网络', 'zh-TW': '免 TUN 代理與網絡', en: 'No-TUN Proxy & Network' },
   'ns.group.billing': { 'zh-CN': '订阅与费用估算', 'zh-TW': '訂閱與費用估算', en: 'Subscription & Cost Estimate' },
   'ns.group.update': { 'zh-CN': '版本更新', 'zh-TW': '版本更新', en: 'Updates' },
   'ns.group.data': { 'zh-CN': '本地数据与诊断', 'zh-TW': '本機資料與診斷', en: 'Local Data & Diagnostics' },
@@ -2624,7 +2632,7 @@ const PANEL_I18N = {
   'ns.enhance.desc': { 'zh-CN': '调整语言服务提示模板档位并支持恢复官方默认', 'zh-TW': '調整語言服務提示範本檔位並支援恢復官方預設', en: 'Tunes language-server prompt tiers with stock restore support' },
   'ns.enhanceTitle.desc': { 'zh-CN': '等长替换会话命名提示词，支持随时恢复英文', 'zh-TW': '等長替換工作階段命名提示詞，支援隨時恢復英文', en: 'Fixed-length slot replacement for chat naming prompt, reversible to English' },
   'ns.proxyEnabled.title': { 'zh-CN': '启用本地免 TUN 代理', 'zh-TW': '啟用本機免 TUN 代理', en: 'Enable No-TUN Local Proxy' },
-  'ns.proxyEnabled.desc': { 'zh-CN': '无需开启系统级虚拟网卡即可接管模型请求', 'zh-TW': '無需開啟系統級虛擬網路卡即可接管模型請求', en: 'Routes model requests through local proxy without system TUN adapter' },
+  'ns.proxyEnabled.desc': { 'zh-CN': '无需开启系统级虚拟网卡即可接管模型请求', 'zh-TW': '無需開啟系統級虛擬網絡卡即可接管模型請求', en: 'Routes model requests through local proxy without system TUN adapter' },
   'ns.proxyUrl.title': { 'zh-CN': '代理地址', 'zh-TW': '代理位址', en: 'Proxy Address' },
   'ns.proxyUrl.desc': { 'zh-CN': '填写本地 HTTP 或 SOCKS5 代理端口', 'zh-TW': '填寫本機 HTTP 或 SOCKS5 代理連接埠', en: 'Local HTTP or SOCKS5 proxy endpoint' },
   'ns.proxy.test': { 'zh-CN': '测试连通性', 'zh-TW': '測試連通性', en: 'Test Connection' },
@@ -2834,7 +2842,7 @@ function translateBackendText(text) {
   if (proxyUnreachMatch) {
     return currentPanelLanguage === 'en'
       ? `Local proxy port (${proxyUnreachMatch[1]}) is unreachable; ensure your proxy client is running`
-      : `本機代理連接埠 (${proxyUnreachMatch[1]}) 無法連線，請確認代理軟體已啟動`;
+      : `本機代理連接埠 (${proxyUnreachMatch[1]}) 無法連線，請確認代理軟件已啟動`;
   }
 
   // 模式化翻译：文件被运行中后台服务锁定

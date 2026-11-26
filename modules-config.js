@@ -72,7 +72,7 @@ const DEFAULT_CONFIG = {
     },
     chinese: {
       enabled: false,
-      language: 'en', // 'zh-CN' | 'en'（zh-TW 因上游词典缺少开源授权暂不内置）
+      language: 'en', // 'zh-CN' | 'zh-HK' | 'en'
       brandTitle: 'english', // 'english' | 'hidden' | 'translated'
       desktopOnly: true,
       lastUpdated: null
@@ -86,6 +86,8 @@ const DEFAULT_CONFIG = {
     enhance: {
       promptTier: 0,
       chineseTitle: false,
+      disableWorkReminder: false,
+      compactAttachmentGuard: false,
       lastAppliedAt: null,
       targetBuilds: {}
     },
@@ -109,8 +111,14 @@ function normalizeBrandTitle(val) {
   return 'english';
 }
 
+function isChineseClientLanguage(val) {
+  const s = String(val || '').trim().toLowerCase();
+  return s === 'zh-cn' || s === 'zh-hk';
+}
+
 function normalizeClientLanguage(val, enabledHint) {
   const s = String(val || '').trim().toLowerCase();
+  if (s === 'zh-hk' || s === 'zh-hant-hk' || s === 'hk' || s === 'zh-tw' || s === 'zh-hant' || s === 'tw') return 'zh-HK';
   if (s === 'zh-cn' || s === 'zh' || s === 'zh-hans' || s === 'cn') return 'zh-CN';
   if (s === 'en' || s === 'english' || s === 'en-us') return 'en';
   if (enabledHint === true) return 'zh-CN';
@@ -248,6 +256,14 @@ function validateModulesSchema(parsed) {
       return { ok: false, error: '配置文件中 modules.chinese.language 必须为字符串' };
     }
   }
+  if (mods.enhance) {
+    if (mods.enhance.disableWorkReminder !== undefined && mods.enhance.disableWorkReminder !== null && typeof mods.enhance.disableWorkReminder !== 'boolean') {
+      return { ok: false, error: '配置文件中 modules.enhance.disableWorkReminder 必须为布尔值' };
+    }
+    if (mods.enhance.compactAttachmentGuard !== undefined && mods.enhance.compactAttachmentGuard !== null && typeof mods.enhance.compactAttachmentGuard !== 'boolean') {
+      return { ok: false, error: '配置文件中 modules.enhance.compactAttachmentGuard 必须为布尔值' };
+    }
+  }
   return { ok: true };
 }
 
@@ -294,7 +310,7 @@ function loadModulesConfig(options = {}) {
         current.modules.chinese.language = explicitEnabled
           ? normalizeClientLanguage(rawZh.language, true)
           : 'en';
-        current.modules.chinese.enabled = explicitEnabled && current.modules.chinese.language === 'zh-CN';
+        current.modules.chinese.enabled = explicitEnabled && isChineseClientLanguage(current.modules.chinese.language);
       }
       current.modules.chinese.brandTitle = normalizeBrandTitle(rawZh.brandTitle);
       current.modules.proxy = Object.assign({}, DEFAULT_CONFIG.modules.proxy, parsed.modules.proxy || {});
@@ -740,7 +756,7 @@ function inspectDiskModules(customPath = null, options = {}) {
         dictNonEmpty = true;
       }
     }
-    if (!dictNonEmpty && normalizedEntries.has('/dist/i18n/zh-CN.json')) {
+    if (!dictNonEmpty && (normalizedEntries.has('/dist/i18n/zh-CN.json') || normalizedEntries.has('/dist/i18n/zh-HK.json'))) {
       dictNonEmpty = true;
     }
 
@@ -832,6 +848,7 @@ module.exports = {
   DEFAULT_CONFIG,
   normalizeBrandTitle,
   normalizeClientLanguage,
+  isChineseClientLanguage,
   parseAndValidateProxyUrl,
   getModulesConfigPath,
   loadModulesConfig,

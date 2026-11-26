@@ -92,7 +92,8 @@ function resolveLiveBootChineseSnapshot(customAsarPath = null) {
     const disk = inspectDiskModules(customAsarPath || null);
     const ch = cfg?.modules?.chinese || {};
     const diskReady = disk.chineseReady !== undefined ? Boolean(disk.chineseReady) : Boolean(disk.chinese);
-    const active = Boolean(ch.enabled && String(ch.language || '').toLowerCase() !== 'en' && diskReady);
+    const liveI18nActive = process.env.AG_LIVE_I18N === '1';
+    const active = Boolean(ch.enabled && String(ch.language || '').toLowerCase() !== 'en' && (diskReady || liveI18nActive));
     snap = {
       enabled: active,
       language: String(ch.language || (ch.enabled ? 'zh-CN' : 'en'))
@@ -116,6 +117,11 @@ function buildLiveRuntimeModulesMeta(cfg, customAsarPath = null) {
   const bootZh = resolveLiveBootChineseSnapshot(customAsarPath);
   const diskCh = cfg?.modules?.chinese || {};
   const diskZhActive = Boolean(diskCh.enabled && String(diskCh.language || '').toLowerCase() !== 'en');
+  const diskZhLang = diskZhActive ? String(diskCh.language || 'zh-CN') : 'en';
+  const liveI18nActive = process.env.AG_LIVE_I18N === '1';
+  const chineseNeedsRestart = liveI18nActive
+    ? Boolean(!diskZhActive && bootZh.enabled)
+    : Boolean(diskZhActive !== Boolean(bootZh.enabled) || (diskZhActive && diskZhLang !== String(bootZh.language || 'en')));
   return {
     injectedAtStartup: Boolean(liveBootProxySnapshot.injectedAtStartup),
     proxyActive: runtimeEnabled,
@@ -124,7 +130,7 @@ function buildLiveRuntimeModulesMeta(cfg, customAsarPath = null) {
     proxyNeedsRestart,
     chineseActive: Boolean(bootZh.enabled),
     chineseBootLanguage: bootZh.language,
-    chineseNeedsRestart: diskZhActive !== Boolean(bootZh.enabled)
+    chineseNeedsRestart
   };
 }
 
@@ -424,7 +430,7 @@ function createLiveRequestHandler({ api, secret, getAllowedOrigins = null, onShu
           return;
         }
         if (req.url === '/toggle-module') {
-          const { loadModulesConfig, saveModulesConfig, inspectDiskModules, normalizeBrandTitle, normalizeClientLanguage } = require('./modules-config');
+          const { loadModulesConfig, saveModulesConfig, inspectDiskModules, normalizeBrandTitle, normalizeClientLanguage, isChineseClientLanguage } = require('./modules-config');
           const cfg = loadModulesConfig();
           const mod = request?.name;
           if (!cfg.modules[mod]) {
@@ -435,8 +441,9 @@ function createLiveRequestHandler({ api, secret, getAllowedOrigins = null, onShu
           const extra = request?.opts || {};
           const targetEnable = Boolean(request?.enable);
           const disk = inspectDiskModules(extra.asarPath || null);
+          const allowLiveI18n = mod === 'chinese' && process.env.AG_LIVE_I18N === '1';
           const hasDiskCapability = mod === 'chinese'
-            ? Boolean(disk.chineseReady)
+            ? (Boolean(disk.chineseReady) || allowLiveI18n)
             : (mod === 'proxy' ? Boolean(disk.proxyReady) : Boolean(disk.meterReady));
 
           // 在热挂载模式或未持久化注入下尝试开启未注入模块时，给出可执行的外部补装指引，不假报切换成功
@@ -466,7 +473,7 @@ function createLiveRequestHandler({ api, secret, getAllowedOrigins = null, onShu
           if (mod === 'chinese') {
             const nextLang = normalizeClientLanguage(extra.language, targetEnable);
             cfg.modules.chinese.language = nextLang;
-            cfg.modules.chinese.enabled = nextLang === 'zh-CN';
+            cfg.modules.chinese.enabled = isChineseClientLanguage(nextLang);
             if (extra.brandTitle !== undefined) cfg.modules.chinese.brandTitle = normalizeBrandTitle(extra.brandTitle);
             cfg.modules.chinese.lastUpdated = new Date().toISOString();
           } else {

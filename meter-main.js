@@ -144,6 +144,7 @@ function buildRuntimeModulesMeta(cfg, customAsarPath = null) {
   const bootZh = resolveBootChineseSnapshot(customAsarPath);
   const diskCh = cfg?.modules?.chinese || {};
   const diskZhActive = Boolean(diskCh.enabled && String(diskCh.language || '').toLowerCase() !== 'en');
+  const diskZhLang = diskZhActive ? String(diskCh.language || 'zh-CN') : 'en';
   return {
     injectedAtStartup: Boolean(bootProxySnapshot.injectedAtStartup),
     proxyActive: runtimeEnabled,
@@ -153,7 +154,7 @@ function buildRuntimeModulesMeta(cfg, customAsarPath = null) {
     languageServerProxy,
     chineseActive: Boolean(bootZh.enabled),
     chineseBootLanguage: bootZh.language,
-    chineseNeedsRestart: diskZhActive !== Boolean(bootZh.enabled)
+    chineseNeedsRestart: diskZhActive !== Boolean(bootZh.enabled) || (diskZhActive && diskZhLang !== String(bootZh.language || 'en'))
   };
 }
 
@@ -492,13 +493,13 @@ async function handleToggleModule(event, moduleName, enable, extraOpts = {}) {
       }
 
       if (moduleName === 'chinese') {
-        const { normalizeBrandTitle, normalizeClientLanguage } = require('./modules-config');
+        const { normalizeBrandTitle, normalizeClientLanguage, isChineseClientLanguage } = require('./modules-config');
         const nextLang = normalizeClientLanguage(extraOpts?.language, targetEnable);
         const nextBrand = extraOpts?.brandTitle !== undefined
           ? normalizeBrandTitle(extraOpts.brandTitle)
           : cfg.modules.chinese.brandTitle;
         cfg.modules.chinese.language = nextLang;
-        cfg.modules.chinese.enabled = nextLang === 'zh-CN';
+        cfg.modules.chinese.enabled = isChineseClientLanguage(nextLang);
         cfg.modules.chinese.brandTitle = nextBrand;
         cfg.modules.chinese.lastUpdated = new Date().toISOString();
       } else {
@@ -604,9 +605,9 @@ async function handleToggleModule(event, moduleName, enable, extraOpts = {}) {
         patch.proxyUrl = proxy.value;
         if (typeof extraOpts.bypassList === 'string') patch.bypassList = extraOpts.bypassList.trim();
       } else {
-        const { normalizeBrandTitle, normalizeClientLanguage } = require('./modules-config');
+        const { normalizeBrandTitle, normalizeClientLanguage, isChineseClientLanguage } = require('./modules-config');
         patch.language = normalizeClientLanguage(extraOpts.language, targetEnable);
-        patch.enabled = patch.language === 'zh-CN';
+        patch.enabled = isChineseClientLanguage(patch.language);
         if (extraOpts.brandTitle !== undefined) patch.brandTitle = normalizeBrandTitle(extraOpts.brandTitle);
       }
       resolveBootChineseSnapshot(disk.asarPath);

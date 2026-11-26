@@ -328,6 +328,7 @@ test('1. MIT 独立实现脚本头部、LF 换行、py_compile、BOM 快路径�
     assert.equal(out1.injectSteps.length, 1);
     const msg = out1.injectSteps[0]?.systemMessage?.systemMessage || '';
     assert.ok(msg.startsWith('[POST-COMPACT REHYDRATION v1 | checkpoint=17 |'));
+    assert.ok(msg.includes('[Attachment: ...]') && msg.includes('resolved past references'), '应包含历史附件防重做声明');
     assert.ok(Buffer.byteLength(msg, 'utf8') <= 45000, '回注 UTF-8 字节数不得超过 45000');
     assert.match(msg, /Build feature X safely/);
     assert.match(msg, /## 3\. Restored Active Skills & Spec Docs/);

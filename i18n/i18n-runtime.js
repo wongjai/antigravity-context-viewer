@@ -87,14 +87,216 @@
     return false;
   }
 
+  function isHkConfig() {
+    return Boolean(
+      root &&
+      root.__AGY_I18N_CONFIG__ &&
+      root.__AGY_I18N_CONFIG__.language === 'zh-HK'
+    );
+  }
+
+  var HK_DYN_RULES = [
+    ['应用程序菜单', '應用程式選單'],
+    ['辅助功能权限', '輔助使用權限'],
+    ['辅助功能设置', '輔助使用設定'],
+    ['屏幕录制权限', '螢幕錄製權限'],
+    ['屏幕录制设置', '螢幕錄製設定'],
+    ['外部浏览器', '外部瀏覽器'],
+    ['新标签页', '新分頁'],
+    ['自定义侧边栏', '自訂側邊欄'],
+    ['侧边栏', '側邊欄'],
+    ['侧栏切换', '側欄切換'],
+    ['侧边提问', '側邊提問'],
+    ['子智能体', '子智能體'],
+    ['智能体', '智能體'],
+    ['自定义', '自訂'],
+    ['开发者', '開發人員'],
+    ['快捷键', '快捷鍵'],
+    ['命令面板', '命令面板'],
+    ['工作区', '工作區'],
+    ['文件夹', '資料夾'],
+    ['代码库', '程式碼庫'],
+    ['代码更改', '程式碼變更'],
+    ['管理员', '管理員'],
+    ['控制器', '控制器'],
+    ['浏览器', '瀏覽器'],
+    ['许可证', '授權'],
+    ['自动化', '自動化'],
+    ['每小时', '每小時'],
+    ['小时', '小時'],
+    ['分钟', '分鐘'],
+    ['实验性', '實驗性'],
+    ['遥测功能', '遙測功能'],
+    ['提示词', '提示詞'],
+    ['采用率', '採用率'],
+    ['活跃用户数', '活躍用戶數'],
+    ['本地恢复', '本機復原'],
+    ['文件', '檔案'],
+    ['对话', '對話'],
+    ['项目', '項目'],
+    ['设置', '設定'],
+    ['账号', '帳戶'],
+    ['权限', '權限'],
+    ['询问', '詢問'],
+    ['确认', '確認'],
+    ['冲突', '衝突'],
+    ['运行', '執行'],
+    ['沙盒', '沙盒'],
+    ['资源', '資源'],
+    ['下载', '下載'],
+    ['访问', '存取'],
+    ['读取', '讀取'],
+    ['写入', '寫入'],
+    ['编辑', '編輯'],
+    ['修改', '修改'],
+    ['删除', '刪除'],
+    ['递归', '遞迴'],
+    ['永久销毁', '永久銷毀'],
+    ['保存规则', '儲存規則'],
+    ['保存', '儲存'],
+    ['发送', '傳送'],
+    ['回复', '回覆'],
+    ['排队', '排隊'],
+    ['队列', '佇列'],
+    ['撤销', '復原'],
+    ['确定', '確定'],
+    ['出错', '出錯'],
+    ['差异', '差異'],
+    ['查看', '檢視'],
+    ['选择', '選擇'],
+    ['显示', '顯示'],
+    ['隐藏', '隱藏'],
+    ['加载', '載入'],
+    ['菜单', '選單'],
+    ['归档', '封存'],
+    ['置顶', '釘選'],
+    ['取消置顶', '取消釘選'],
+    ['创建', '建立'],
+    ['重命名', '重新命名'],
+    ['移动', '移動'],
+    ['移除', '移除'],
+    ['拆分', '分割'],
+    ['分屏', '分割檢視'],
+    ['终端', '終端機'],
+    ['分组', '分組'],
+    ['替换', '取代'],
+    ['标为', '標為'],
+    ['已读', '已讀'],
+    ['计划', '計劃'],
+    ['失败', '失敗'],
+    ['跳过', '略過'],
+    ['压缩上下文', '壓縮上下文'],
+    ['暂不可用', '暫不可用'],
+    ['重试', '重試'],
+    ['尝试', '嘗試'],
+    ['限额', '限額'],
+    ['每周', '每週'],
+    ['剩余', '剩餘'],
+    ['实时预览', '即時預覽'],
+    ['未安装', '未安裝'],
+    ['极高', '極高'],
+    ['高级', '進階'],
+    ['常规', '一般'],
+    ['远程', '遠端'],
+    ['本机', '本機'],
+    ['全局', '全域'],
+    ['当前', '目前'],
+    ['暂无', '暫無'],
+    ['没有', '沒有'],
+    ['无法', '無法'],
+    ['继续', '繼續'],
+    ['激活', '啟用'],
+    ['可见', '可見'],
+    ['更早', '較早'],
+    ['图片', '圖片'],
+    ['视频', '影片'],
+    ['音频', '音訊'],
+    ['结束', '結束'],
+    ['电脑', '電腦'],
+    ['控制', '控制'],
+    ['打开', '開啟'],
+    ['重新打开', '重新開啟'],
+    ['关闭', '關閉'],
+    ['清除', '清除'],
+    ['搜索', '搜尋'],
+    ['查找', '尋找'],
+    ['输入', '輸入'],
+    ['为空', '為空'],
+    ['记录', '記錄'],
+    ['录制', '錄製'],
+    ['绑定', '綁定'],
+    ['保留用于', '保留用於'],
+    ['提问', '提問'],
+    ['构建', '建置'],
+    ['欢迎回来', '歡迎回來'],
+    ['很高兴见到你', '很高興見到你'],
+    ['接下来', '接下來'],
+    ['哪里', '哪裡'],
+    ['点什么', '點什麼'],
+    ['做什么', '做什麼'],
+    ['请', '請'],
+    ['您', '您'],
+    ['这', '這'],
+    ['个', '個'],
+    ['条', '條'],
+    ['张', '張'],
+    ['项', '項'],
+    ['将', '將'],
+    ['并', '並'],
+    ['与', '與'],
+    ['为', '為'],
+    ['从', '從'],
+    ['对', '對'],
+    ['里', '裡'],
+    ['后', '後'],
+    ['时', '時'],
+    ['内', '內'],
+    ['吗', '嗎'],
+    ['该', '該'],
+    ['还', '還'],
+    ['仍', '仍'],
+    ['只', '只'],
+    ['么', '麼'],
+    ['仅', '僅'],
+    ['处', '處'],
+    ['于', '於'],
+    ['义', '義'],
+    ['产', '產']
+  ];
+
+  function toHkDyn(str) {
+    if (!str || typeof str !== 'string') return str;
+    var out = str;
+    for (var i = 0; i < HK_DYN_RULES.length; i++) {
+      var pair = HK_DYN_RULES[i];
+      if (out.indexOf(pair[0]) !== -1) {
+        out = out.split(pair[0]).join(pair[1]);
+      }
+    }
+    return out;
+  }
+
   /**
    * 构建界面翻译引擎实例 (同时供 Electron 预加载脚本与 Node 单元测试调用)
    */
-  function createI18nEngine(dictData) {
+  function createI18nEngine(dictData, engineOpts) {
     var data = dictData || {};
+    var isHk = Boolean(
+      (data && data.meta && data.meta.locale === 'zh-HK') ||
+      (engineOpts && engineOpts.language === 'zh-HK') ||
+      isHkConfig()
+    );
     var exactDict = data.exact || {};
     var coreWords = data.coreWords || {};
-    var selfHealMap = Object.assign({}, DEFAULT_SELF_HEAL_MAP, data.selfHealMap || {});
+    var selfHealMap = {};
+    for (var shk in DEFAULT_SELF_HEAL_MAP) {
+      if (Object.prototype.hasOwnProperty.call(DEFAULT_SELF_HEAL_MAP, shk)) {
+        selfHealMap[shk] = isHk ? toHkDyn(DEFAULT_SELF_HEAL_MAP[shk]) : DEFAULT_SELF_HEAL_MAP[shk];
+      }
+    }
+    if (data.selfHealMap) {
+      Object.assign(selfHealMap, data.selfHealMap);
+    }
     var allPatterns = (data.patterns || []).concat(data.rules || []);
     var patterns = allPatterns.map(function (p) {
       return {
@@ -606,7 +808,7 @@
 
       var dynamicHit = applyUpstreamDynamicRules(normalized);
       if (dynamicHit !== null && dynamicHit !== normalized) {
-        return cacheAndReturn(normalized, dynamicHit);
+        return cacheAndReturn(normalized, isHk ? toHkDyn(dynamicHit) : dynamicHit);
       }
 
       for (var i = 0; i < patterns.length; i++) {
@@ -697,7 +899,7 @@
 
       var coreHit = tryCoreWordsFallback(normalized);
       if (coreHit !== null && coreHit !== normalized) {
-        return cacheAndReturn(normalized, coreHit);
+        return cacheAndReturn(normalized, isHk ? toHkDyn(coreHit) : coreHit);
       }
 
       return cacheAndReturn(normalized, null);
@@ -1316,7 +1518,7 @@
         var alertChild = alertSpan.firstChild;
         while (alertChild) {
           if (alertChild.nodeType === 3 && alertChild.nodeValue && alertChild.nodeValue.trim() === 'Type') {
-            alertChild.nodeValue = alertChild.nodeValue.replace('Type', '输入');
+            alertChild.nodeValue = alertChild.nodeValue.replace('Type', isHkConfig() ? '輸入' : '输入');
             alertChild._agyOriginal = alertChild.nodeValue;
           }
           alertChild = alertChild.nextSibling;
@@ -1370,14 +1572,19 @@
       if (allSimple && leafTexts.length >= 2) {
         var joinedLeaf = '';
         for (var jIdx = 0; jIdx < leafTexts.length; jIdx++) joinedLeaf += leafTexts[jIdx].nodeValue || '';
-        var emptyMatch = joinedLeaf.trim().match(/^No\s+(automations?|自动化|conversations?|对话|groups?|分组)\s+yet$/i);
+        var emptyMatch = joinedLeaf.trim().match(/^No\s+(automations?|自动化|自動化|conversations?|对话|對話|groups?|分组|分組)\s+yet$/i);
         if (emptyMatch) {
-          var eMap = {
-            automation: '暂无自动化', automations: '暂无自动化', '自动化': '暂无自动化',
-            conversation: '暂无对话', conversations: '暂无对话', '对话': '暂无对话',
-            group: '暂无分组', groups: '暂无分组', '分组': '暂无分组'
+          var hkEmpty = isHkConfig();
+          var eMap = hkEmpty ? {
+            automation: '暫無自動化', automations: '暫無自動化', '自动化': '暫無自動化', '自動化': '暫無自動化',
+            conversation: '暫無對話', conversations: '暫無對話', '对话': '暫無對話', '對話': '暫無對話',
+            group: '暫無分組', groups: '暫無分組', '分组': '暫無分組', '分組': '暫無分組'
+          } : {
+            automation: '暂无自动化', automations: '暂无自动化', '自动化': '暂无自动化', '自動化': '暂无自动化',
+            conversation: '暂无对话', conversations: '暂无对话', '对话': '暂无对话', '對話': '暂无对话',
+            group: '暂无分组', groups: '暂无分组', '分组': '暂无分组', '分組': '暂无分组'
           };
-          var eTarget = eMap[emptyMatch[1].toLowerCase()] || '暂无自动化';
+          var eTarget = eMap[emptyMatch[1].toLowerCase()] || (hkEmpty ? '暫無自動化' : '暂无自动化');
           leafTexts[0].nodeValue = eTarget;
           leafTexts[0]._agyOriginal = eTarget;
           for (var cClr = 1; cClr < leafTexts.length; cClr++) {
@@ -1435,7 +1642,10 @@
         }
         if (alsoNode && whenNode) {
           var alsoText = alsoNode.nodeValue.trim();
-          var prefix = (alsoText.indexOf('也') !== -1 || alsoText.indexOf('Also') !== -1) ? '在此项目中工作时，也包含' : '在此项目中工作时包含';
+          var hkProj = isHkConfig();
+          var prefix = (alsoText.indexOf('也') !== -1 || alsoText.indexOf('Also') !== -1)
+            ? (hkProj ? '在此項目中工作時，也包含' : '在此项目中工作时，也包含')
+            : (hkProj ? '在此項目中工作時包含' : '在此项目中工作时包含');
           alsoNode.nodeValue = prefix;
           alsoNode._agyOriginal = alsoNode.nodeValue;
 
@@ -1450,7 +1660,7 @@
             between = between.nextSibling;
           }
 
-          var cleanedWhen = whenNode.nodeValue.replace(/when\s+working\s+in\s+this\s+project[。.]?/gi, '').replace(/在此项目中工作时[。.]?/g, '').trim();
+          var cleanedWhen = whenNode.nodeValue.replace(/when\s+working\s+in\s+this\s+project[。.]?/gi, '').replace(/在此[项項]目中工作[时時][。.]?/g, '').trim();
           whenNode.nodeValue = cleanedWhen ? ('。 ' + cleanedWhen) : '。';
           whenNode._agyOriginal = whenNode.nodeValue;
         }
@@ -1730,6 +1940,22 @@
     root.__AGY_TRANSLATE_UNIT__ = translateSingleUnit;
     root.__AGY_TRANSLATE_EL__ = translateElement;
     root.__AGY_RUN_FULL_SCAN__ = safeFullScan;
+    root.__AGY_RELOAD_ENGINE__ = function (nextCfg, nextDict) {
+      if (nextCfg && typeof nextCfg === 'object') {
+        I18N_CONFIG = nextCfg;
+        root.__AGY_I18N_CONFIG__ = nextCfg;
+        i18nEnabled = nextCfg.enabled !== false && nextCfg.language !== 'en';
+      }
+      if (nextDict && typeof nextDict === 'object') {
+        I18N_DATA = nextDict;
+        root.__AGY_I18N_DATA__ = nextDict;
+      }
+      defaultEngine = createI18nEngine(I18N_DATA, { language: I18N_CONFIG && I18N_CONFIG.language });
+      translateSingleUnit = defaultEngine.translate;
+      root.__AGY_TRANSLATE_UNIT__ = translateSingleUnit;
+      root.__AGY_CACHE__ = defaultEngine.cache;
+      safeFullScan();
+    };
     root.__AGY_CACHE__ = defaultEngine.cache;
     root.__AGY_IS_FLOATING__ = isFloatingElement;
     root.__AGY_IS_CHAT_OR_MARKDOWN__ = isChatOrMarkdownContent;

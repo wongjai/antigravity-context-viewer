@@ -48,6 +48,7 @@ const COMMON_FILES = [
   'modules-config.js',
   'modular-installer.js',
   'i18n/zh-CN.json',
+  'i18n/zh-HK.json',
   'i18n/i18n-runtime.js',
   'rehydrate/README.md',
   'rehydrate/rehydrate_after_compact.py',

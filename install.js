@@ -23,6 +23,7 @@ const {
   generateMeterUtilsCode,
   generateMeterPreloadCode,
   generateChinesePreloadCode,
+  buildLiveClientI18nCode,
   cleanUtilsSource,
   cleanPreloadSource,
   injectWindowLoadHook,
@@ -254,6 +255,33 @@ async function tryHotInjectDetailed(options = {}) {
         }
         if (cachedHistory) {
           await evalExpr('window.__AGContextMeterHistory=' + JSON.stringify(cachedHistory));
+        }
+
+        const shouldInjectLiveI18n = Boolean(
+          options.injectClientI18n === true ||
+          ((options.source === 'cli-watch' || options.source === 'cli-live') && cachedChineseConfig && (cachedChineseConfig.enabled || cachedChineseConfig.brandTitle !== 'english'))
+        );
+        if (shouldInjectLiveI18n && cachedChineseConfig) {
+          try {
+            const liveStateRes = await evalExpr('({ init: Boolean(window.__AGY_I18N_INITIALIZED__), state: window.__AGY_LIVE_I18N_STATE__ || null })');
+            const liveStateVal = liveStateRes?.result?.value || {};
+            const targetLang = String(cachedChineseConfig.language || (cachedChineseConfig.enabled ? 'zh-CN' : 'en'));
+            const targetEnabled = Boolean(cachedChineseConfig.enabled) && targetLang !== 'en';
+            const targetBrand = String(cachedChineseConfig.brandTitle || 'english');
+            const alreadyMatched = Boolean(
+              liveStateVal.init &&
+              liveStateVal.state &&
+              liveStateVal.state.enabled === targetEnabled &&
+              liveStateVal.state.language === targetLang &&
+              liveStateVal.state.brandTitle === targetBrand
+            );
+            if (!alreadyMatched) {
+              const i18nCode = buildLiveClientI18nCode(cachedChineseConfig, __dirname);
+              if (i18nCode) {
+                await evalExpr(i18nCode, 8000);
+              }
+            }
+          } catch { }
         }
 
         const evalRes = await evalExpr(bundle, 8000);
@@ -495,9 +523,15 @@ async function install(options = {}) {
     if (options.modules) {
       if (options.modules.meter) Object.assign(modulesConfig.modules.meter, options.modules.meter);
       if (options.modules.chinese) {
+        const { normalizeClientLanguage, isChineseClientLanguage } = require('./modules-config');
         Object.assign(modulesConfig.modules.chinese, options.modules.chinese);
         if (options.modules.chinese.language === undefined && typeof options.modules.chinese.enabled === 'boolean') {
           modulesConfig.modules.chinese.language = options.modules.chinese.enabled ? 'zh-CN' : 'en';
+        } else if (options.modules.chinese.language !== undefined) {
+          modulesConfig.modules.chinese.language = normalizeClientLanguage(options.modules.chinese.language, options.modules.chinese.enabled);
+          if (options.modules.chinese.enabled === undefined) {
+            modulesConfig.modules.chinese.enabled = isChineseClientLanguage(modulesConfig.modules.chinese.language);
+          }
         }
       }
       if (options.modules.proxy) Object.assign(modulesConfig.modules.proxy, options.modules.proxy);
@@ -633,7 +667,16 @@ async function install(options = {}) {
         if (dictP && rtP) {
           const dictContent = fs.readFileSync(dictP, 'utf8');
           const runtimeContent = fs.readFileSync(rtP, 'utf8');
-          finalPreload += generateChinesePreloadCode(dictContent, runtimeContent);
+          const hkCandidates = [
+            path.join(__dirname, 'i18n', 'zh-HK.json'),
+            path.join(__dirname, 'src', 'i18n', 'zh-HK.json'),
+            path.join(__dirname, 'dist', 'i18n', 'zh-HK.json'),
+            path.join(__dirname, '..', 'i18n', 'zh-HK.json'),
+            path.join(localAppDir, 'AntigravityContextMeter', 'i18n', 'zh-HK.json')
+          ];
+          const hkP = hkCandidates.find(p => fs.existsSync(p));
+          const extraDicts = hkP ? { 'zh-HK': fs.readFileSync(hkP, 'utf8') } : null;
+          finalPreload += generateChinesePreloadCode(dictContent, runtimeContent, extraDicts);
         } else {
           throw new Error('未找到客户端汉化字典 (zh-CN.json) 或运行时脚本 (i18n-runtime.js)，拒绝在缺少必要资源时完成安装。');
         }
@@ -707,7 +750,7 @@ async function install(options = {}) {
       if (fs.existsSync(i18nSrcDir)) {
         const i18nDstDir = path.join(staging, 'dist', 'i18n');
         fs.mkdirSync(i18nDstDir, { recursive: true });
-        for (const item of ['zh-CN.json', 'i18n-runtime.js']) {
+        for (const item of ['zh-CN.json', 'zh-HK.json', 'i18n-runtime.js']) {
           const itemP = path.join(i18nSrcDir, item);
           if (fs.existsSync(itemP)) fs.copyFileSync(itemP, path.join(i18nDstDir, item));
         }
@@ -746,6 +789,7 @@ async function install(options = {}) {
         'dist/preload.js',
         'dist/meter-manifest.json',
         'dist/i18n/zh-CN.json',
+        'dist/i18n/zh-HK.json',
         'dist/i18n/i18n-runtime.js',
         'dist/rehydrate/rehydrate_after_compact.py',
         ...additions.map(f => 'dist/' + f)

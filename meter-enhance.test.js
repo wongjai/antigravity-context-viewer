@@ -522,3 +522,270 @@ test('macOS Mach-O arm64 适配：embed.FS 槽位解析、0~4 档切换、中文
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+function buildMockEnhanceWithPclntab({ arch = 'x64' } = {}) {
+  const isArm64 = arch === 'arm64';
+  const totalSize = 0x18000;
+  const buf = Buffer.alloc(totalSize, 0);
+  let textOff = 0;
+  let rdataOff = 0;
+  let fileOffToVa;
+
+  if (isArm64) {
+    const vmBase = 0x100000000n;
+    textOff = 0x1000;
+    rdataOff = 0x6000;
+    buf.writeUInt32LE(0xfeedfacf, 0);
+    buf.writeUInt32LE(0x0100000c, 4); // CPU_TYPE_ARM64
+    buf.writeUInt32LE(2, 12); // MH_EXECUTE
+    buf.writeUInt32LE(2, 16); // ncmds
+    buf.writeUInt32LE(24 + 72 + 2 * 80, 20); // sizeofcmds
+    // LC_UUID
+    buf.writeUInt32LE(0x1b, 32);
+    buf.writeUInt32LE(24, 36);
+    Buffer.from('aabbccddeeff00112233445566778899', 'hex').copy(buf, 40);
+    // LC_SEGMENT_64 (__TEXT)
+    buf.writeUInt32LE(0x19, 56);
+    buf.writeUInt32LE(72 + 2 * 80, 60);
+    buf.write('__TEXT', 64, 'ascii');
+    buf.writeBigUInt64LE(vmBase, 80);
+    buf.writeBigUInt64LE(BigInt(totalSize), 88);
+    buf.writeBigUInt64LE(0n, 96);
+    buf.writeBigUInt64LE(BigInt(totalSize), 104);
+    buf.writeUInt32LE(2, 120);
+    // Section 1: __text
+    const s1 = 128;
+    buf.write('__text', s1, 'ascii');
+    buf.write('__TEXT', s1 + 16, 'ascii');
+    buf.writeBigUInt64LE(vmBase + BigInt(textOff), s1 + 32);
+    buf.writeBigUInt64LE(0x4000n, s1 + 40);
+    buf.writeUInt32LE(textOff, s1 + 48);
+    // Section 2: __rodata
+    const s2 = s1 + 80;
+    buf.write('__rodata', s2, 'ascii');
+    buf.write('__TEXT', s2 + 16, 'ascii');
+    buf.writeBigUInt64LE(vmBase + BigInt(rdataOff), s2 + 32);
+    buf.writeBigUInt64LE(BigInt(totalSize - rdataOff), s2 + 40);
+    buf.writeUInt32LE(rdataOff, s2 + 48);
+    fileOffToVa = (off) => vmBase + BigInt(off);
+  } else {
+    const imageBase = 0x140000000n;
+    textOff = 0x400;
+    rdataOff = 0x6000;
+    buf.write('MZ', 0, 'ascii');
+    buf.writeUInt32LE(0x80, 0x3c);
+    buf.write('PE\0\0', 0x80, 'ascii');
+    buf.writeUInt16LE(0x8664, 0x84);
+    buf.writeUInt16LE(2, 0x86); // .text + .rdata
+    buf.writeUInt32LE(0x69200000, 0x88);
+    buf.writeUInt16LE(0xf0, 0x94);
+    const opt = 0x98;
+    buf.writeUInt16LE(0x020b, opt);
+    buf.writeBigUInt64LE(imageBase, opt + 24);
+    buf.writeUInt32LE(totalSize, opt + 56);
+    const s1 = opt + 0xf0;
+    buf.write('.text\0\0\0', s1, 'ascii');
+    buf.writeUInt32LE(0x4000, s1 + 8);
+    buf.writeUInt32LE(0x1000, s1 + 12);
+    buf.writeUInt32LE(0x4000, s1 + 16);
+    buf.writeUInt32LE(textOff, s1 + 20);
+    buf.writeUInt32LE(0x60000020, s1 + 36);
+    const s2 = s1 + 40;
+    buf.write('.rdata\0\0', s2, 'ascii');
+    buf.writeUInt32LE(totalSize - rdataOff, s2 + 8);
+    buf.writeUInt32LE(0x6000, s2 + 12);
+    buf.writeUInt32LE(totalSize - rdataOff, s2 + 16);
+    buf.writeUInt32LE(rdataOff, s2 + 20);
+    buf.writeUInt32LE(0x40000040, s2 + 36);
+    fileOffToVa = (off) => imageBase + BigInt(off >= rdataOff ? off : 0x1000 + (off - textOff));
+  }
+
+  // Write realistic stock function prologue at entryoff = 0x200
+  const fnEntryOff = 0x200;
+  const fnFileOff = textOff + fnEntryOff;
+  const stockCode = isArm64
+    ? Buffer.from('f9400b90eb3063ff54001309d65f03c0', 'hex')
+    : Buffer.from('493b661076254883ec2048c7c006000000c3', 'hex');
+  stockCode.copy(buf, fnFileOff);
+
+  // Build .gopclntab inside .rdata / __rodata
+  const pclnBase = rdataOff + 0x200;
+  buf.set(Buffer.from([0xf1, 0xff, 0xff, 0xff, 0x00, 0x00]), pclnBase);
+  buf[pclnBase + 6] = isArm64 ? 4 : 1;
+  buf[pclnBase + 7] = 8;
+  buf.writeBigUInt64LE(1002n, pclnBase + 8);
+  buf.writeBigUInt64LE(0x80n, pclnBase + 32);
+  buf.writeBigUInt64LE(0x400n, pclnBase + 64);
+
+  const fnstart = pclnBase + 0x80;
+  const symName = 'google3/third_party/jetski/cortex/core/prehooks/prehooks.reminderGap\0';
+  buf.write(symName, fnstart, 'ascii');
+
+  const functab = pclnBase + 0x400;
+  const funcRecOff = 0x3000;
+  buf.writeUInt32LE(fnEntryOff, functab);
+  buf.writeUInt32LE(funcRecOff, functab + 4);
+  buf.writeUInt32LE(fnEntryOff + 0x80, functab + 8);
+  buf.writeUInt32LE(fnEntryOff, functab + funcRecOff);
+  buf.writeInt32LE(0, functab + funcRecOff + 4);
+
+  // Write embed.FS template slots + attachment string
+  const tplPrefix = 'google3/third_party/jetski/prompt/template_provider/templates/';
+  const slots = [
+    { shortName: 'system_prompts/identity.tmpl', content: 'You are Antigravity.\n' },
+    { shortName: 'system_prompts/slash_commands.tmpl', content: 'S'.repeat(200) }
+  ];
+  let strCursor = rdataOff + 0x4000;
+  const tableBase = rdataOff + 0x5000;
+  slots.forEach((s, idx) => {
+    const fullName = tplPrefix + s.shortName;
+    const nameOff = strCursor;
+    buf.write(fullName, nameOff, 'utf8');
+    strCursor += Buffer.byteLength(fullName, 'utf8') + 1;
+    const dataOff = strCursor;
+    buf.write(s.content, dataOff, 'utf8');
+    const dataLen = Buffer.byteLength(s.content, 'utf8');
+    strCursor += dataLen + 2;
+    const e = tableBase + idx * 48;
+    buf.writeBigUInt64LE(fileOffToVa(nameOff), e);
+    buf.writeBigUInt64LE(BigInt(Buffer.byteLength(fullName, 'utf8')), e + 8);
+    buf.writeBigUInt64LE(fileOffToVa(dataOff), e + 16);
+    buf.writeBigUInt64LE(BigInt(dataLen), e + 24);
+  });
+
+  const attachmentOffset = strCursor + 16;
+  buf.write('  - [Attachment: %s]', attachmentOffset, 'ascii');
+  return { buf, fnFileOff, attachmentOffset };
+}
+
+test('内核修复补丁 默认配置严格关闭且无特征最小二进制优雅降级为 unsupported', () => {
+  const def = JSON.parse(JSON.stringify(modulesCfg.DEFAULT_CONFIG));
+  assert.equal(def.modules.enhance.disableWorkReminder, false);
+  assert.equal(def.modules.enhance.compactAttachmentGuard, false);
+
+  const minimalPe = buildMockEnhancePe64();
+  assert.equal(enhance.inspectWorkReminderPatch(minimalPe).mode, 'unsupported');
+  assert.equal(enhance.inspectCompactAttachmentRules(minimalPe).mode, 'unsupported');
+});
+
+test('x64 PE64 内核修复补丁：屏蔽 reminderGap 与压缩附件防重做支持双向开关、幂等跳过与无损还原', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-enhance-kvfix-x64-'));
+  try {
+    const binPath = path.join(tmpDir, 'language_server.exe');
+    const stateDir = path.join(tmpDir, 'state');
+    const { buf: stockBuf, fnFileOff, attachmentOffset } = buildMockEnhanceWithPclntab({ arch: 'x64' });
+    fs.writeFileSync(binPath, stockBuf);
+
+    const opts = {
+      targets: [{ id: 'desktop', label: 'Win LS', path: binPath }],
+      enhanceBackupDir: path.join(tmpDir, 'enh_bak'),
+      backupDir: path.join(tmpDir, 'ctx_bak'),
+      stateDir,
+      platform: 'win32',
+      arch: 'x64',
+      skipProcessCheck: true
+    };
+
+    const st0 = await enhance.getEnhanceStatusAsync(opts);
+    assert.equal(st0.summary.workReminderMode, 'stock');
+    assert.equal(st0.summary.disableWorkReminderEnabled, false);
+    assert.equal(st0.summary.compactAttachmentMode, 'stock');
+    assert.equal(st0.summary.compactAttachmentGuardEnabled, false);
+
+    const applyRes = await enhance.applyEnhancePatchAsync(
+      { disableWorkReminder: true, compactAttachmentGuard: true },
+      opts
+    );
+    assert.equal(applyRes.ok, true);
+    assert.equal(applyRes.changed, true);
+    assert.equal(applyRes.appliedDisableWorkReminder, true);
+    assert.equal(applyRes.appliedWorkReminderMode, 'disabled');
+    assert.equal(applyRes.appliedCompactAttachmentGuard, true);
+    assert.equal(applyRes.appliedCompactAttachmentMode, 'guarded');
+
+    const patchedDisk = fs.readFileSync(binPath);
+    assert.equal(patchedDisk.length, stockBuf.length);
+    assert.deepEqual(patchedDisk.subarray(fnFileOff, fnFileOff + 3), enhance.WORK_REMINDER_PATCH_X64);
+    assert.equal(patchedDisk.subarray(attachmentOffset, attachmentOffset + 20).toString('ascii'), '  - (past media: %s)');
+
+    const cfg = modulesCfg.loadModulesConfig({ stateDir });
+    assert.equal(cfg.modules.enhance.disableWorkReminder, true);
+    assert.equal(cfg.modules.enhance.compactAttachmentGuard, true);
+
+    const idemRes = await enhance.applyEnhancePatchAsync(
+      { disableWorkReminder: true, compactAttachmentGuard: true },
+      opts
+    );
+    assert.equal(idemRes.ok, true);
+    assert.equal(idemRes.changed, false);
+
+    const offRes = await enhance.restoreAllEnhanceAsync(opts);
+    assert.equal(offRes.ok, true);
+    assert.equal(offRes.status.summary.workReminderMode, 'stock');
+    assert.equal(offRes.status.summary.compactAttachmentMode, 'stock');
+    assert.equal(Buffer.compare(fs.readFileSync(binPath), stockBuf), 0, '还原后必须与原版二进制一字节不差');
+  } finally {
+    enhance.invalidateBinaryCache();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('macOS Mach-O arm64 内核修复补丁：reminderGap 写入小端序 mov x0,xzr;ret 且可无损还原', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-enhance-kvfix-arm64-'));
+  try {
+    const binPath = path.join(tmpDir, 'language_server');
+    const stateDir = path.join(tmpDir, 'state');
+    const { buf: stockBuf, fnFileOff, attachmentOffset } = buildMockEnhanceWithPclntab({ arch: 'arm64' });
+    fs.writeFileSync(binPath, stockBuf);
+
+    const opts = {
+      targets: [{ id: 'desktop', label: 'macOS LS', path: binPath }],
+      enhanceBackupDir: path.join(tmpDir, 'enh_bak'),
+      backupDir: path.join(tmpDir, 'ctx_bak'),
+      stateDir,
+      platform: 'darwin',
+      arch: 'arm64',
+      skipCodesign: true,
+      skipProcessCheck: true
+    };
+
+    const resOn = await enhance.applyEnhancePatchAsync(
+      { disableWorkReminder: true, compactAttachmentGuard: true },
+      opts
+    );
+    assert.equal(resOn.ok, true);
+    assert.equal(resOn.appliedDisableWorkReminder, true);
+    assert.equal(resOn.appliedCompactAttachmentGuard, true);
+
+    const patched = fs.readFileSync(binPath);
+    assert.deepEqual(
+      patched.subarray(fnFileOff, fnFileOff + 8),
+      Buffer.from([0xe0, 0x03, 0x1f, 0xaa, 0xc0, 0x03, 0x5f, 0xd6])
+    );
+    assert.equal(patched.subarray(attachmentOffset, attachmentOffset + 20).toString('ascii'), '  - (past media: %s)');
+
+    const resOff = await enhance.applyEnhancePatchAsync(
+      { disableWorkReminder: false, compactAttachmentGuard: false },
+      opts
+    );
+    assert.equal(resOff.ok, true);
+    assert.equal(resOff.status.summary.workReminderMode, 'stock');
+    assert.equal(resOff.status.summary.compactAttachmentMode, 'stock');
+    assert.equal(Buffer.compare(fs.readFileSync(binPath), stockBuf), 0);
+  } finally {
+    enhance.invalidateBinaryCache();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('cli.js parseCliArgs 接受 --disable-work-reminder 与 --compact-attachment-guard 参数', () => {
+  const { parseCliArgs } = require('./cli');
+  assert.deepEqual(
+    parseCliArgs(['enhance', '--tier', '4', '--context', 'dynamic', '--disable-work-reminder', 'on', '--compact-attachment-guard', 'on']),
+    { cmd: 'enhance', showHelp: false, exitCode: 0, reason: null, unknownArg: null }
+  );
+  assert.deepEqual(
+    parseCliArgs(['enhance', '--disable-work-reminder', 'off', '--compact-attachment-guard', 'off']),
+    { cmd: 'enhance', showHelp: false, exitCode: 0, reason: null, unknownArg: null }
+  );
+});

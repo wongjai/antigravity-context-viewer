@@ -1443,6 +1443,7 @@ const {
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
           <div class="ag-ns-seg" role="radiogroup" data-ag-ns-seg="clientLanguage">
             <button type="button" id="ag-ns-btn-client-zh" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="zh-CN">简体中文</button>
+            <button type="button" id="ag-ns-btn-client-zh-hk" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="zh-HK">繁體中文（香港）</button>
             <button type="button" id="ag-ns-btn-client-en" class="ag-ns-seg-btn is-active" role="radio" aria-checked="true" data-val="en">English</button>
           </div>
           <button type="button" id="ag-ns-btn-apply-client-lang" class="ag-ns-btn is-primary" data-ag-ns-action="applyClientLang" data-i18n="settings.clientLang.applyRestart">应用并重启</button>
