@@ -26,11 +26,12 @@
 - **2.34.0 / 2.35.2 窗口加载锚点 (`loadHubWindowUrl`)**: 已同步适配并通过跨平台安装/升级/还原自动化测试及 macOS 实机验证.
 - **macOS `ElectronAsarIntegrity` 与应用包签名**: `node cli.js check` 会预检签名和 ASAR 完整性. 对启用 `ElectronAsarIntegrity` 或带发行方签名的 `.app`，`install` 和 `recover` 默认拦截改盘并推荐免改盘 **`node cli.js watch`**（保留 Google 原厂签名与自动更新）.
 - **macOS 一键 ASAR 持久化安装（本 Fork 增强）**: 若希望直接从 Dock / Spotlight 启动且不依赖 CDP 端口，可运行 `node scripts/install-macos-asar.js`。该脚本会自动：
-  1. 强制注入 `app.asar` 并预载免 TUN 代理门禁代码（默认由 `modules.json` 控制开关，未开启时不干扰网络）；
-  2. 重新计算并更新 `Info.plist` 中的 `ElectronAsarIntegrity` SHA-256（原版自动备份）；
-  3. 仅重签外层 `.app` 并保留原有 entitlements + `com.apple.security.cs.disable-library-validation`（不触碰内层 Helpers 与 `language_server` 签名，确保正常加载 `Electron Framework`）；
-  4. 自动校验 `codesign --verify --deep --strict` 与 Electron 运行时载入。
-  > 注意：Ad-hoc 重签会移除官方 `TeamIdentifier`，系统权限（Keychain / TCC）可能需要重新授权，且每次 Antigravity 官方更新后需重新执行一次 `node scripts/install-macos-asar.js`。
+  1. 强制注入 `app.asar` 并预载免 TUN 代理门禁代码（默认由 `modules.json` 控制开关，未开启时不干扰网络）与 **AGY Lab 第三方模型连接**（[`agy-lab-patch.js`](agy-lab-patch.js) + [`lab/`](lab/)：于应用菜单新增「第三方模型连接…」、支持 OpenAI 兼容 API Key 与 ChatGPT 订阅 OAuth，非隔离模式保留原账号与工作区；可加 `--no-agy-lab` 关闭）；
+  2. 为 `Contents/Resources/bin/language_server` 内嵌 renderer 套用 **Orchestrator 外部模型放行补丁**（纯 Node.js ZIP 重压缩，保留原版备份与 entitlements 并原子重签；可加 `--no-orchestrator-patch` 关闭）；
+  3. 重新计算并更新 `Info.plist` 中的 `ElectronAsarIntegrity` SHA-256（原版自动备份）；
+  4. 重签外层 `.app` 并保留原有 entitlements + `com.apple.security.cs.disable-library-validation`（不加 `--deep`，确保正常加载 `Electron Framework`）；
+  5. 自动校验 `codesign --verify --deep --strict` 与 Electron 运行时载入。
+  > 注意：Ad-hoc 重签会移除官方 `TeamIdentifier`，系统权限（Keychain / TCC）可能需要重新授权，且每次 Antigravity 官方更新后需重新执行一次 `node scripts/install-macos-asar.js`。使用 `node cli.js install --with-agy-lab` 亦可在非 macOS 平台启用 AGY Lab 主进程注入。
 
 ## 界面语言
 

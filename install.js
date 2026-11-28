@@ -16,6 +16,7 @@ const { loadAsarEngine, builtinAsar, collectUnpackedPaths, getStateDir, getAppDa
 const { inspectMacAsarIntegrity } = require('./macos-binary-utils');
 const { discoverAntigravityCdp, createCdpClient } = require('./local-api');
 const { loadModulesConfig, saveModulesConfig, acquireFileLock, getHostCoreBuildId } = require('./modules-config');
+const { applyAgyLabAsarPatch } = require('./agy-lab-patch');
 const {
   TAGS,
   validateSyntax,
@@ -693,6 +694,16 @@ async function install(options = {}) {
       fs.writeFileSync(path.join(staging, 'dist', 'utils.js'), finalUtils, 'utf8');
       fs.writeFileSync(path.join(staging, 'dist', 'preload.js'), finalPreload, 'utf8');
 
+      // 模块 D: AGY Lab 第三方模型連接（可選，非隔離模式）
+      const shouldInjectAgyLab = !isPureMeterOnly && (options.injectAgyLab === true || process.argv.includes('--with-agy-lab'));
+      let agyLabResult = null;
+      if (shouldInjectAgyLab) {
+        agyLabResult = applyAgyLabAsarPatch(staging, {
+          labSrcDir: options.agyLabDir || path.join(__dirname, 'lab'),
+          validateSyntax
+        });
+      }
+
       // 8. 拷贝各模块 additions
       const additions = [
         'asar-engine.js',
@@ -718,6 +729,7 @@ async function install(options = {}) {
         'meter-accounts.js',
         'meter-next-prompt.js',
         'macos-binary-utils.js',
+        'agy-lab-patch.js',
         'local-api.js',
         'attachment_scan.py'
       ];
@@ -792,6 +804,7 @@ async function install(options = {}) {
         'dist/i18n/zh-HK.json',
         'dist/i18n/i18n-runtime.js',
         'dist/rehydrate/rehydrate_after_compact.py',
+        ...(shouldInjectAgyLab ? ['dist/main.js', 'dist/languageServer.js', 'dist/menu.js'] : []),
         ...additions.map(f => 'dist/' + f)
       ].map(p => path.normalize(p));
       for (const file of originalEntries) {
@@ -807,7 +820,8 @@ async function install(options = {}) {
           allowedChanges.includes(name) ||
           name.startsWith('dist' + path.sep + 'i18n' + path.sep) ||
           name.startsWith('dist' + path.sep + 'rehydrate' + path.sep) ||
-          name.startsWith('dist' + path.sep + 'assets' + path.sep);
+          name.startsWith('dist' + path.sep + 'assets' + path.sep) ||
+          (shouldInjectAgyLab && name.startsWith('dist' + path.sep + 'lab' + path.sep));
         if (!isAllowed) {
           if (!before.unpacked) {
             if (sha(asar.extractFile(sourceArchive, name)) !== sha(asar.extractFile(packed, name))) {
@@ -860,8 +874,16 @@ async function install(options = {}) {
         originalSha256: origSha,
         patchedSha256: sha(fs.readFileSync(packed)),
         originalFilesVerified: verified,
-        added: additions.map(f => 'dist/' + f),
-        modified: ['dist/utils.js', 'dist/preload.js'],
+        added: [
+          ...additions.map(f => 'dist/' + f),
+          ...(agyLabResult ? agyLabResult.copiedFiles : [])
+        ],
+        modified: [
+          'dist/utils.js',
+          'dist/preload.js',
+          ...(agyLabResult ? agyLabResult.modifiedFiles : [])
+        ],
+        ...(agyLabResult ? { agyLab: { enabled: true, runtimeFiles: agyLabResult.copiedCount } } : {}),
         installedAt: new Date().toISOString(),
         enabledModules: Object.entries(modulesConfig.modules).filter(([, v]) => v.enabled).map(([k]) => k),
         backupsByVersion: prevBackupsByVersion,

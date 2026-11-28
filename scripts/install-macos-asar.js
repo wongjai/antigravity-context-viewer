@@ -26,6 +26,7 @@ const { execFileSync } = require('child_process');
 const rootDir = path.resolve(__dirname, '..');
 const { install } = require(path.join(rootDir, 'install'));
 const { findAsarPath, getStateDir } = require(path.join(rootDir, 'asar-engine'));
+const { patchLanguageServerRenderer } = require(path.join(rootDir, 'agy-lab-patch'));
 
 const DEFAULT_ENTITLEMENT_KEYS = [
   'com.apple.security.automation.apple-events',
@@ -36,7 +37,14 @@ const DEFAULT_ENTITLEMENT_KEYS = [
 ];
 
 function parseArgs(argv) {
-  const opts = { asarPath: null, dryRun: false, help: false, injectProxy: true };
+  const opts = {
+    asarPath: null,
+    dryRun: false,
+    help: false,
+    injectProxy: true,
+    injectAgyLab: true,
+    patchOrchestrator: true
+  };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--help' || a === '-h') {
@@ -45,6 +53,11 @@ function parseArgs(argv) {
       opts.dryRun = true;
     } else if (a === '--no-proxy-runtime') {
       opts.injectProxy = false;
+    } else if (a === '--no-agy-lab') {
+      opts.injectAgyLab = false;
+      opts.patchOrchestrator = false;
+    } else if (a === '--no-orchestrator-patch') {
+      opts.patchOrchestrator = false;
     } else if (a === '--path' && argv[i + 1]) {
       opts.asarPath = argv[++i];
     } else if (a.startsWith('--path=')) {
@@ -190,7 +203,7 @@ function verifySignedBundle(appBundlePath, execPath) {
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.help) {
-    console.log('用法: node scripts/install-macos-asar.js [--path <path-to-app.asar>] [--dry-run]');
+    console.log('用法: node scripts/install-macos-asar.js [--path <path-to-app.asar>] [--dry-run] [--no-agy-lab] [--no-orchestrator-patch]');
     return;
   }
   if (process.platform !== 'darwin') {
@@ -201,10 +214,12 @@ async function main() {
   const appBundlePath = resolveAppBundleFromAsar(asarPath);
   const plistPath = path.join(appBundlePath, 'Contents', 'Info.plist');
   const execPath = resolveExecutablePath(appBundlePath);
+  const languageServerPath = path.join(appBundlePath, 'Contents', 'Resources', 'bin', 'language_server');
   const entitlementKeys = readExistingBooleanEntitlements(appBundlePath);
 
   console.log(`🎯 目標 App: ${appBundlePath}`);
   console.log(`📦 目標 ASAR: ${asarPath}`);
+  console.log(`🔌 AGY Lab 第三方模型: ${opts.injectAgyLab ? '啟用' : '停用'} | Orchestrator 模型放行: ${opts.patchOrchestrator ? '啟用' : '停用'}`);
   console.log(`🔐 將保留 entitlements (${entitlementKeys.length} 項): ${entitlementKeys.join(', ')}`);
 
   if (opts.dryRun) {
@@ -212,18 +227,35 @@ async function main() {
     return;
   }
 
-  console.log('\n[1/4] 正在注入 app.asar（預載免 TUN 代理與漢化組件，預設由 modules.json 門禁控制）...');
+  console.log('\n[1/5] 正在注入 app.asar（Context Viewer + 免 TUN 代理 + 漢化' + (opts.injectAgyLab ? ' + AGY Lab 第三方模型' : '') + '）...');
   const manifest = await install({
     path: asarPath,
     allowIntegrityOverride: true,
     injectProxy: opts.injectProxy,
+    injectAgyLab: opts.injectAgyLab,
     noHotInject: true
   });
-  console.log(`✅ ASAR 注入完成: context-viewer v${manifest.meterVersion} -> Antigravity v${manifest.version} (校驗 ${manifest.originalFilesVerified} 個原檔案)`);
+  console.log(`✅ ASAR 注入完成: context-viewer v${manifest.meterVersion} -> Antigravity v${manifest.version} (校驗 ${manifest.originalFilesVerified} 個原檔案${manifest.agyLab ? `，已注入 ${manifest.agyLab.runtimeFiles} 個 AGY Lab runtime 檔` : ''})`);
 
-  console.log('\n[2/4] 正在更新 Info.plist ElectronAsarIntegrity...');
-  const newHash = computeAsarHeaderSha256(asarPath);
   const stateDir = getStateDir();
+  if (opts.patchOrchestrator) {
+    console.log('\n[2/5] 正在為 language_server 內嵌 renderer 套用 Orchestrator 外部模型放行補丁...');
+    const lsRes = patchLanguageServerRenderer(languageServerPath, {
+      backupDir: path.join(stateDir, 'backups'),
+      hostVersion: manifest.version
+    });
+    if (lsRes.alreadyPatched) {
+      console.log('ℹ️ language_server 內嵌 renderer 已經套用過 Orchestrator 放行補丁，略過重寫');
+    } else {
+      console.log(`✅ language_server renderer 補丁完成 (${lsRes.originalCompressedSize} -> ${lsRes.newCompressedSize} bytes，保留 entitlements: ${lsRes.entitlementKeys.join(', ')})`);
+      if (lsRes.backupPath) console.log(`   原版備份: ${lsRes.backupPath}`);
+    }
+  } else {
+    console.log('\n[2/5] 已略過 language_server Orchestrator 補丁');
+  }
+
+  console.log('\n[3/5] 正在更新 Info.plist ElectronAsarIntegrity...');
+  const newHash = computeAsarHeaderSha256(asarPath);
   const plistRes = updateInfoPlistIntegrity(plistPath, newHash, manifest.version, stateDir);
   if (plistRes.updated) {
     console.log(`✅ Info.plist 已更新: ${plistRes.oldHash.slice(0, 12)}... -> ${plistRes.newHash.slice(0, 12)}...`);
@@ -232,11 +264,11 @@ async function main() {
     console.log(`ℹ️ Info.plist 未發現 ElectronAsarIntegrity 項目，已略過 (${plistRes.reason})`);
   }
 
-  console.log('\n[3/4] 正在 ad-hoc 重簽外層 .app（保留內層 Helpers 與 language_server 原簽名）...');
+  console.log('\n[4/5] 正在 ad-hoc 重簽外層 .app（保留內層 Helpers 與 language_server 簽名）...');
   resignAppBundle(appBundlePath, entitlementKeys);
   console.log('✅ 重簽完成');
 
-  console.log('\n[4/4] 正在驗證簽名與 Electron Framework 載入...');
+  console.log('\n[5/5] 正在驗證簽名與 Electron Framework 載入...');
   const runtimeInfo = verifySignedBundle(appBundlePath, execPath);
   console.log(`✅ 驗證通過 (Electron ${runtimeInfo.electron}, Node ${runtimeInfo.node})`);
   console.log('\n🎉 完成！請直接由 Dock / Spotlight / Applications 開啟 Antigravity。');

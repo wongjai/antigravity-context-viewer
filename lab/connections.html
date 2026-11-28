@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第三方模型連接</title>
+  <link rel="stylesheet" href="connections.css">
+  <script defer src="connections-ui.js"></script>
+</head>
+<body>
+  <main>
+    <section aria-labelledby="saved">
+      <h2 id="saved">已新增的模型</h2>
+      <div class="card">
+        <ul id="list"></ul>
+        <p id="empty" class="row muted">還沒有已新增的模型。</p>
+      </div>
+    </section>
+
+    <section aria-labelledby="subscriptionTitle">
+      <h2 id="subscriptionTitle">ChatGPT 訂閱</h2>
+      <div class="card">
+        <div class="row">
+          <p id="siwcStatus" class="grow" aria-live="polite"></p>
+          <button id="siwcSignIn" type="button">Sign in with ChatGPT</button>
+          <button id="siwcCancel" type="button" hidden>取消登入</button>
+          <button id="siwcModels" type="button" disabled>獲取訂閱模型</button>
+          <button id="siwcSignOut" type="button" hidden>登出</button>
+        </div>
+      </div>
+    </section>
+
+    <form id="form" aria-labelledby="addTitle">
+      <h2 id="addTitle">新增模型</h2>
+      <div class="card">
+        <label class="row field">介面根位址<input id="baseUrl" type="url" required placeholder="http://127.0.0.1:1234/v1"></label>
+        <label class="row field">API Key<input id="apiKey" type="password" autocomplete="off" placeholder="本機模型可留空"></label>
+        <div class="row end">
+          <button id="newSource" type="button" hidden>使用新服務</button>
+          <button id="fetchModels" type="button">獲取模型</button>
+        </div>
+      </div>
+
+      <div class="card picker" id="picker" hidden>
+        <div class="row picker-head">
+          <label class="check"><input id="selectAll" type="checkbox">全選</label>
+          <input id="filter" type="search" placeholder="搜尋模型" aria-label="搜尋模型">
+        </div>
+        <div id="models" role="group" aria-label="可新增的模型"></div>
+        <div class="row picker-foot">
+          <span id="modelCount" class="grow muted"></span>
+          <button id="save" class="primary" type="submit" disabled>新增所選模型</button>
+        </div>
+      </div>
+    </form>
+
+    <p role="status" id="status"></p>
+    <p class="note">API Key 連接由服務商計費，ChatGPT 連接消耗訂閱共享額度。工具測試只讀取臨時樣本文本。</p>
+  </main>
+</body>
+</html>
