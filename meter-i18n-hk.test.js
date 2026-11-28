@@ -53,6 +53,8 @@ test('zh-HK 詞典與 i18n-runtime.js 一致性、結構完整性及香港用語
   assert.equal(engine.translate('Add Terminal'), '新增終端機');
   assert.equal(engine.translate('+ Add Folder'), '+ 新增資料夾');
   assert.equal(engine.translate('Restart'), '重新啟動');
+  assert.equal(engine.translate('Reveal in Finder'), '在 Finder 中顯示');
+  assert.equal(engine.translate('Show in Finder'), '在 Finder 中顯示');
 
   // 動態規則亦應輸出香港繁體中文
   const dynThought = engine.translate('Thought for 1h 2m 3s');
